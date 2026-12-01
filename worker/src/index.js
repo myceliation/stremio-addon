@@ -111,13 +111,13 @@ async function route(req, env, ctx, url, origin, p) {
     if (user.settings.origin !== origin || user.settings.servedBuild !== BUILD) {
       user.settings.origin = origin; user.settings.servedBuild = BUILD; await S.saveSettings(env, user).catch(() => {});
     }
-    return json(buildManifest(user, origin, await S.getLists(env, user.uid)), 200, { "cache-control": "max-age=60" });
+    return json(tvSafe(user, buildManifest(user, origin, await S.getLists(env, user.uid))), 200, { "cache-control": "max-age=60" });
   }
 
   // the extra service add-ons: /{token}/services/{n}/… and /{token}/allservices/{movie|series}/…
   // 📚 Library by microgenre: /{token}/library/{movie|series}/…  (served by the same catalog code as the main add-on)
   if (/^library\d?$/.test(p[1] || "") && p[2]) {
-    if (p[3] === "manifest.json") return json(libraryManifest(user, origin, p[2], +p[1].slice(7) || 1), 200, { "cache-control": "max-age=60" });
+    if (p[3] === "manifest.json") return json(tvSafe(user, libraryManifest(user, origin, p[2], +p[1].slice(7) || 1)), 200, { "cache-control": "max-age=60" });
     if (p[3] === "catalog") {
       const type = p[4], id = (p[5] || "").replace(/\.json$/, ""), extra = fromPhones(id, parseExtra((p[6] || "").replace(/\.json$/, "")));
       if (extra.microgenre === LIB_ALL) delete extra.microgenre;
@@ -131,7 +131,7 @@ async function route(req, env, ctx, url, origin, p) {
       const m = p[1] === "services" ? packManifest(user, origin, await S.getLists(env, user.uid), +p[2])
         : /^microgenres\d?$/.test(p[1]) ? microgenresManifest(user, origin, p[2], +p[1].slice(11) || 1)
         : p[1] === "sides" ? sidesManifest(user, origin, p[2]) : allServicesManifest(user, origin, p[2]);
-      return m ? json(m, 200, { "cache-control": "max-age=60" }) : json({ error: "no such pack" }, 404);
+      return m ? json(tvSafe(user, m), 200, { "cache-control": "max-age=60" }) : json({ error: "no such pack" }, 404);
     }
     if (p[3] === "catalog") {
       const type = p[4], id = (p[5] || "").replace(/\.json$/, ""), extra = fromPhones(id, parseExtra((p[6] || "").replace(/\.json$/, "")));
@@ -146,7 +146,7 @@ async function route(req, env, ctx, url, origin, p) {
 
   // Watch History add-on, served under /{token}/history/ (old /watched/ links still work)
   if (p[1] === "history" || p[1] === "watched") {
-    if (p[2] === "manifest.json") return json(historyManifest(user, origin), 200, { "cache-control": "max-age=60" });
+    if (p[2] === "manifest.json") return json(tvSafe(user, historyManifest(user, origin)), 200, { "cache-control": "max-age=60" });
     if (p[2] === "catalog") {
       const type = p[3], id = (p[4] || "").replace(/\.json$/, ""), extra = parseExtra((p[5] || "").replace(/\.json$/, ""));
       const skip = +extra.skip || 0;
@@ -369,9 +369,26 @@ async function api(req, env, ctx, url, origin, user, p) {
 
   // ── move Mycelium + Watch History up in Stremio's add-on order ─────────────
   // uses the stored key when history is connected, otherwise a one-time code login whose key is not kept
+  // start from someone else's setup: their settings (not their lists, library, account or history), by their share link
+  if (p[0] === "copy-setup" && req.method === "POST" && b.full) {      // back to the full setup: every region, service and Home row
+    user.settings = { ...user.settings, ...structuredClone(S.FULL_SETUP) };
+    await S.saveSettings(env, user);
+    await ensureHomeServices(env, user).catch(() => {});
+    return json({ ok: true });
+  }
+  if (p[0] === "copy-setup" && req.method === "POST") {
+    const code = String(b.share || "").trim().replace(/^.*\/u\//, "").replace(/[/?#].*$/, "");
+    const from = /^[A-Za-z0-9_-]{6,40}$/.test(code) ? await S.userByShare(env, code) : null;
+    if (!from || from.uid === user.uid) return json({ ok: false, error: "No Mycelium user has that share link." });
+    const KEEP = ["origin", "servedBuild", "autoBuild", "displayName", "mgTop", "mgAll", "histV", "batches", "homeServicesFor"];
+    const mine = Object.fromEntries(KEEP.filter(k => k in user.settings).map(k => [k, user.settings[k]]));
+    user.settings = { ...structuredClone(from.settings), ...mine };
+    await S.saveSettings(env, user);
+    return json({ ok: true });
+  }
   if (p[0] === "addon-order" && req.method === "POST") {
     let key = null;
-    if (/^[A-Za-z0-9+/=_-]{20,200}$/.test(b.authKey || "")) key = b.authKey;        // from the page's own code login; used once, not kept
+    if (/^[A-Za-z0-9+/=_-]{20,200}$/.test(b.authKey || "")) key = b.authKey;        // from the page's own code login (kept only with "keep up to date")
     else if (b.code) { key = await linkRead(String(b.code)); if (!key) return json({ pending: true }); }
     else if (user.auth_enc) key = await S.authKeyOf(env, user);
     else return json({ needCode: true });
@@ -380,7 +397,12 @@ async function api(req, env, ctx, url, origin, user, p) {
     const where = ["after-cinemeta", "keep"].includes(b.where) ? b.where : "top";
     try {
       const r = await reorderAddons(key, where, [ADDON_ID, HISTORY_ID], fresh);
-      if (r.ok) { user.settings.servedBuild = user.settings.autoBuild = BUILD; await S.saveSettings(env, user).catch(() => {}); }
+      if (r.ok) {
+        user.settings.servedBuild = user.settings.autoBuild = BUILD;
+        // "keep up to date": the account stays connected, so each new version goes into it by itself (and Watched syncs)
+        if (b.keep && !user.auth_enc) { try { await S.connectHistory(env, user, key); user.settings.autoUpdate = true; r.kept = true; } catch { /* key refused: installed, not kept */ } }
+        await S.saveSettings(env, user).catch(() => {});
+      }
       return json(r);
     }
     catch (e) { return json({ ok: false, error: String(e.message || e) }); }
@@ -461,6 +483,7 @@ function sanitizeSettings(s) {
   out.rows = Object.fromEntries(Object.keys(S.DEFAULT_SETTINGS.rows).map(k => [k, !!(s.rows || {})[k]]));
   for (const k of ["hideIgnored", "hideWatched", "shelveButton"]) out[k] = !!s[k];
   out.autoUpdate = s.autoUpdate !== false;
+  out.plainNames = !!s.plainNames;
   return out;
 }
 
@@ -783,7 +806,15 @@ async function freshAddons(env, user, origin) {
   for (const t of ["movie", "series"]) for (let i = 1; i <= mgPartCount(t); i++) fresh[`${origin}/${T}/microgenres${i > 1 ? i : ""}/${t}/manifest.json`] = microgenresManifest(user, origin, t, i);
   for (const t of ["movie", "series"]) fresh[`${origin}/${T}/sides/${t}/manifest.json`] = sidesManifest(user, origin, t);
   servicePacks(user, origin, lists).forEach((_, i) => { fresh[`${origin}/${T}/services/${i + 1}/manifest.json`] = packManifest(user, origin, lists, i + 1); });
+  for (const k of Object.keys(fresh)) fresh[k] = tvSafe(user, fresh[k]);
   return fresh;
+}
+// Samsung and LG TV apps draw some emoji as empty boxes: with "plain names" on, row names lose their leading symbols
+// (🍄 📺 📚 ✎ ⚔ …) and keep only the words.
+const LEAD = /^[\p{Extended_Pictographic}\u2190-\u2BFF\uFE0F\u200D\s]+/u;
+function tvSafe(user, m) {
+  if (!m || !user || !user.settings || !user.settings.plainNames) return m;
+  return { ...m, catalogs: (m.catalogs || []).map(c => ({ ...c, name: String(c.name || "").replace(LEAD, "") || c.name })) };
 }
 
 // ── automatic updates: a new version of the add-ons goes into the Stremio account of everyone who connected theirs,

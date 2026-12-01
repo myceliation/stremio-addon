@@ -124,7 +124,10 @@ ${insideCard()}
 <div id="settings" class="hidden">
   <section class="card">
     <h2 id="install">Install</h2>
+    <p class="note"><b>Start from someone's setup.</b> New accounts already start with the full setup (every region, streaming service and Home row); "Use the full setup" puts an older account back to it, keeping your own genres. Or paste the share link of another Mycelium user (the "Copy share link" button on their settings page, under "Share what you loved, liked and watched") to copy all their settings here: rows, regions, services, microgenres, your-own genres. Your lists, library and account stay yours.</p>
+    <div class="row"><input type="text" id="setupShare" placeholder="https://mycelium…/u/…" style="max-width:420px;margin:0"><button class="btn ghost" id="copyBtn" type="button">Copy their setup</button><button class="btn ghost" id="fullBtn" type="button">Use the full setup</button><span class="note" id="copyNote"></span></div>
     <p class="note">Mycelium is one main add-on plus <b id="addonCount">its</b> Discover add-ons: every microgenre family, your Library by microgenre, wars from every side, and every streaming service and TV channel. <b>Install everything</b> puts all of them in your Stremio account at once, at the top, on every device. It asks you to approve a one-time Stremio code; that sign-in is used once and not kept.</p>
+    <label class="chk" style="margin-top:8px"><input type="checkbox" id="installKeep" checked> Keep them up to date by themselves: keeps this Stremio account connected to Mycelium, so every new version (and every change you make here) reaches all your devices without installing again. Untick to sign in just once.</label>
     <div class="row" style="margin-top:10px"><button class="btn primary" id="installAll" type="button">Install everything in Stremio</button>
       <span class="note" id="installAllNote"></span></div>
     <div id="installCode" class="hidden" style="margin-top:12px"><div class="code" id="installCodeText"></div>
@@ -181,6 +184,7 @@ ${insideCard()}
       <label class="chk"><input type="checkbox" id="hideWatched"> Keep watched titles out of the Library row and Home's discovery rows (Popular, For you, Hidden gems…). Microgenres, studios, channels and streaming services in Discover always show everything.</label>
       <label class="chk"><input type="checkbox" id="hideIgnored"> Hide Ignore and Blacklist titles everywhere</label>
       <label class="chk"><input type="checkbox" id="shelveButton"> Show a “🍄 Mycelium” entry on every title (add or shelve)</label>
+      <label class="chk"><input type="checkbox" id="plainNames"> Plain row names, without emoji (for Samsung and LG TV apps that show empty boxes or odd symbols). Takes effect when the add-ons next update, or with Install everything below.</label>
       <label class="chk"><input type="checkbox" id="autoUpdate"> Update Mycelium in Stremio by itself when there's a new version (needs your Stremio account connected, above; otherwise a 🍄 “Update Mycelium” tile appears in the Mycelium row)</label>
       <label class="chk"><input type="checkbox" id="serviceHome"> Home rows for the 6 biggest streaming services where you live (every service is always in Discover → 📺 Streaming services; rows also appear as separate entries in Discover's list)</label>
       <label class="chk"><input type="checkbox" id="serviceRows"> A Home row for every streaming service you picked (with hundreds of services this adds several "Mycelium · Services" add-ons)</label>
@@ -262,10 +266,13 @@ async function addonOrder(where){$("orderNote").textContent="Working…";let r=a
       r=await api("addon-order",{where,authKey:key})}catch(e){r={error:e.message}}
     $("orderCode").classList.add("hidden")}
   $("orderNote").textContent=r.ok?"Done: updated "+r.refreshed+" add-on"+(r.refreshed===1?"":"s")+(where==="keep"?"":". Order now: "+r.order.join(" → "))+". Click into Stremio (or restart it) to see it.":"Couldn't update: "+(r.error||"code expired")}
-$("installAll").onclick=async()=>{$("installAll").disabled=true;$("installAllNote").textContent="Working…";let r=await api("addon-order",{where:"top"});
+$("fullBtn").onclick=async()=>{$("fullBtn").disabled=true;const r=await api("copy-setup",{full:1});$("copyNote").textContent=r.ok?"Full setup on. Reloading…":(r.error||"Couldn't change it");$("fullBtn").disabled=false;if(r.ok)setTimeout(()=>location.reload(),800)};
+$("copyBtn").onclick=async()=>{const v=$("setupShare").value.trim();if(!v)return;$("copyBtn").disabled=true;const r=await api("copy-setup",{share:v});
+  $("copyNote").textContent=r.ok?"Copied. Reloading…":(r.error||"Couldn't copy");$("copyBtn").disabled=false;if(r.ok)setTimeout(()=>location.reload(),800)};
+$("installAll").onclick=async()=>{$("installAll").disabled=true;$("installAllNote").textContent="Working…";let r=await api("addon-order",{where:"top",keep:$("installKeep").checked});
   if(r.needCode){try{const key=await codeLogin((code,link)=>{$("installCodeText").textContent=code;$("installCodeLink").href=link;$("installCode").classList.remove("hidden")});
-      r=await api("addon-order",{where:"top",authKey:key})}catch(e){r={error:e.message}}$("installCode").classList.add("hidden")}
-  $("installAllNote").textContent=r.ok?"Done: "+r.refreshed+" add-ons installed at the top. Restart Stremio (on phones and TVs, close and reopen the app) to see them.":"Couldn't install: "+(r.error||"code expired");$("installAll").disabled=false};
+      r=await api("addon-order",{where:"top",authKey:key,keep:$("installKeep").checked})}catch(e){r={error:e.message}}$("installCode").classList.add("hidden")}
+  $("installAllNote").textContent=r.ok?"Done: "+r.refreshed+" add-ons installed at the top"+(r.kept?", and they'll now update by themselves":"")+". Restart Stremio (on phones and TVs, close and reopen the app) to see them.":"Couldn't install: "+(r.error||"code expired");$("installAll").disabled=false};
 async function addonLinks(){try{const urls=await api("addons");$("addonCount").textContent=(urls.length-1)+"";
   $("addonLinks").innerHTML=urls.map((u,i)=>'<div class="row"><code class="note" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(u.split("/").slice(4).join("/"))+'</code><button class="btn ghost" type="button" data-u="'+esc(u)+'">Copy</button></div>').join("");
   $("addonLinks").onclick=e=>{const u=e.target.dataset.u;if(u){navigator.clipboard.writeText(u);toast("Link copied")}}}catch{}}
@@ -330,14 +337,14 @@ async function load(quiet){
   renderLists();showHist(!!state.historyConnected);
   if(quiet)return;
   document.querySelectorAll("[data-row]").forEach(c=>c.checked=!!s.rows[c.dataset.row]);
-  initServices(s);["hideIgnored","hideWatched","shelveButton"].forEach(k=>$(k).checked=!!s[k]);$("autoUpdate").checked=s.autoUpdate!==false;$("mgLinks").checked=s.mgLinks!==false;$("serviceRows").checked=!!s.serviceRows;$("serviceHome").checked=!!s.serviceHome;$("displayName").value=s.displayName||"";
+  initServices(s);["hideIgnored","hideWatched","shelveButton"].forEach(k=>$(k).checked=!!s[k]);$("autoUpdate").checked=s.autoUpdate!==false;$("plainNames").checked=!!s.plainNames;$("mgLinks").checked=s.mgLinks!==false;$("serviceRows").checked=!!s.serviceRows;$("serviceHome").checked=!!s.serviceHome;$("displayName").value=s.displayName||"";
   document.querySelectorAll("#mgs input").forEach(c=>c.checked=s.microgenres.includes(c.value));
   $("custom").innerHTML="";(s.custom||[]).forEach(customRow);
   if(state.historyConnected)warm();
 }
 $("save").onclick=async()=>{
   const regs=[...document.querySelectorAll("#regionsGrid input:checked")].map(c=>c.value);const home=$("homeRegion").value;
-  const s={regions:[home,...regs.filter(r=>r!==home)].filter(Boolean),hideIgnored:$("hideIgnored").checked,autoUpdate:$("autoUpdate").checked,hideWatched:$("hideWatched").checked,shelveButton:$("shelveButton").checked,mgLinks:$("mgLinks").checked,serviceRows:$("serviceRows").checked,serviceHome:$("serviceHome").checked,displayName:$("displayName").value,
+  const s={regions:[home,...regs.filter(r=>r!==home)].filter(Boolean),hideIgnored:$("hideIgnored").checked,autoUpdate:$("autoUpdate").checked,plainNames:$("plainNames").checked,hideWatched:$("hideWatched").checked,shelveButton:$("shelveButton").checked,mgLinks:$("mgLinks").checked,serviceRows:$("serviceRows").checked,serviceHome:$("serviceHome").checked,displayName:$("displayName").value,
     rows:Object.fromEntries([...document.querySelectorAll("[data-row]")].map(c=>[c.dataset.row,c.checked])),
     providers:[...chosenProv.values()],
     microgenres:[...document.querySelectorAll("#mgs input:checked")].map(c=>c.value),

@@ -6,7 +6,7 @@ import { COUNTRY_NAMES, TMDB_SORTS, WIDE_COUNTRIES } from "./catalogs.js";
 import { warsFor, topicsFor, MADE_IN, SIDE_ALL, SIDE_OTHER, KINDS } from "./sides.js";
 
 export const ADDON_ID = "community.myceliation.mycelium";
-export const VERSION = "0.12.3";
+export const VERSION = "0.12.5";
 
 const skip = { name: "skip" };
 // Phones and TVs: Stremio's Android, iOS and TV apps show only the dropdown called "genre". So in the add-ons
@@ -217,14 +217,16 @@ export function packManifest(user, origin, lists, n) {
 /** A War-family row that ⚔ Wars from every side has as its own row (for this type), so it lives there instead. */
 export const sideShown = m => !!m.side && warsFor(m.type).some(w => w.id === m.side);
 // a family's dropdown: "All" first, then A–Z (numbers in order, so decades and groups like "Oscars: …" sit together), "Everything else" last
-const edge = m => m.allof ? 0 : m.catchall || m.name === "Everything else" ? 2 : 1;
-const byDropdown = (a, b) => edge(a) - edge(b) || (a.sortKey || a.name).localeCompare(b.sortKey || b.name, "en", { numeric: true, sensitivity: "base" });
+// (socionics types sit at the bottom, just above "Everything else"; Places goes settings, countries, regions, cities)
+const edge = m => m.allof ? 0 : m.catchall || m.name === "Everything else" ? 3 : m.bottom ? 2 : 1;
+const byDropdown = (a, b, fam) => edge(a) - edge(b) || (fam === "places" ? (a.placeGroup || 0) - (b.placeGroup || 0) : 0)
+  || (a.sortKey || a.name).localeCompare(b.sortKey || b.name, "en", { numeric: true, sensitivity: "base" });
 // The families are split over two add-ons per type (Stremio refuses an add-on whose description gets too big):
 // part 1 takes families in order until it holds about half of the total.
 const famCats = t => FAMILIES.map(([fam, label]) => {
   // "All: …" first, the family's "Everything else" last
   const names = MICROGENRES.filter(m => m.type === t && !sideShown(m) && familiesOf(m).includes(fam))
-    .sort(byDropdown).map(m => m.name);
+    .sort((a, b) => byDropdown(a, b, fam)).map(m => m.name);
   return names.length ? { fam, cat: { type: t, id: `mgf.${fam}`, name: `${fam === "channels" ? "📺" : "🍄"} ${label}`, extra: [{ name: "microgenre", isRequired: true, options: names }, skip,
     { name: "genre", options: genreNames(t) }, { name: "year", options: years(t) },
     ...(["prejudice", "war", "world", "china", "eras", "awards"].includes(fam) ? [{ name: "country", options: Object.keys(WIDE_COUNTRIES) }] : []), { name: "sort_by", options: SHORT_SORTS }] } } : null;
@@ -280,7 +282,7 @@ function libParts(user, t) {
   const cats = [];
   for (const [label, fams] of FAMILY_GROUPS.map(([l, f]) => [l, f.includes("normal") ? ["channels", ...f] : f])) {
     const names = [];
-    for (const fam of fams) for (const m of MICROGENRES.filter(x => x.type === t && have.has(x.id) && familyOf(x) === fam).sort(byDropdown))
+    for (const fam of fams) for (const m of MICROGENRES.filter(x => x.type === t && have.has(x.id) && familyOf(x) === fam).sort((a, b) => byDropdown(a, b, fam)))
       if (!names.includes(m.tag)) names.push(m.tag);
     if (names.length) cats.push({ type: t, id: `lib.${label.split(" ")[1] === "basics" ? "basics" : label.split(/[ ,&']/)[0].toLowerCase()}`,
       name: `📚 Library · ${label}`, extra: [{ name: "microgenre", isRequired: true, options: [LIB_ALL, ...names] }, ...extra] });

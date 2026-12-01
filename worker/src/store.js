@@ -34,6 +34,8 @@ export const SHELVES = [
 export const SHELF_KEYS = SHELVES.map(s => s.key);
 export const isListKey = k => k === "library" || SHELF_KEYS.includes(k) || /^l:[A-Za-z0-9_-]{4,40}$/.test(k);
 
+import { FULL_SETUP } from "./fullsetup.js";
+export { FULL_SETUP };
 export const DEFAULT_SETTINGS = {
   region: "US",
   regions: ["US"],            // first one is home; rows can switch between them
@@ -42,12 +44,13 @@ export const DEFAULT_SETTINGS = {
           forYou: true, popular: true, cinema: true, digital: true, gems: true, browse: true, people: false, tools: true,
           historyAddon: false },   // the separate Watch History add-on: Stremio now shows what you've watched itself
   providers: [{ id: "8|175", name: "Netflix" }, { id: "1899|384|1825", name: "Max" }, { id: "258", name: "Criterion Channel" }],
-  microgenres: ["folk-horror", "cerebral-70s-scifi", "korean-thrillers"],
+  microgenres: [],            // Home rows for single microgenres: none until you pick some (they're all in Discover anyway)
   custom: [],
   hideIgnored: true,
   hideWatched: true,          // keep watched titles out of discovery rows and the Library row
   shelveButton: true,
   mgLinks: true,
+  plainNames: false,          // true: row names without emoji, for Samsung and LG TV apps
   autoUpdate: true,           // with Stremio connected: new versions of Mycelium's add-ons are put in your account by themselves
   serviceRows: false,
   serviceHome: false,         // true: Home rows for the 6 biggest services where you live         // true: every streaming service gets its own Home row (extra "Services" add-ons)              // title pages list their microgenres (Mycelium serves the page, from Cinemeta)
@@ -86,7 +89,7 @@ export async function userByShare(env, share) {
   return rowToUser(await db(env).prepare("SELECT * FROM users WHERE share=?").bind(share).first());
 }
 export async function createUser(env) {
-  const u = { uid: randomId(16), token: randomId(32), share: randomId(12), settings: structuredClone(DEFAULT_SETTINGS) };
+  const u = { uid: randomId(16), token: randomId(32), share: randomId(12), settings: { ...structuredClone(DEFAULT_SETTINGS), ...structuredClone(FULL_SETUP) } };   // new accounts start complete
   await db(env).prepare("INSERT INTO users (uid, token, share, settings, created) VALUES (?,?,?,?,?)")
     .bind(u.uid, u.token, u.share, JSON.stringify(u.settings), now()).run();
   return u;
