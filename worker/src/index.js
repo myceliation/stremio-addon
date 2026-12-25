@@ -1,5 +1,5 @@
 import { json, html, CORS, parseExtra, cacheGet, cachePut, ALS, countingDB, used, spend, room } from "./util.js";
-import { buildManifest, historyManifest, publicManifest, subsManifest, subsOn, RATING_FILTERS, listFilters, ADDON_ID, HISTORY_ID, servicePacks, packManifest, VERSION, allServicesManifest, microgenresManifest, sidesManifest, mgPartPath, mgPartCount, libraryManifest, libPartCount, LIB_ALL, fromPhones, sideShown } from "./manifest.js";
+import { buildManifest, historyManifest, publicManifest, subsManifest, subsOn, SUBS_ID, RATING_FILTERS, listFilters, ADDON_ID, HISTORY_ID, servicePacks, packManifest, VERSION, allServicesManifest, microgenresManifest, sidesManifest, mgPartPath, mgPartCount, libraryManifest, libPartCount, LIB_ALL, fromPhones, sideShown } from "./manifest.js";
 import { sidesSpec, SIDE_ALL } from "./sides.js";
 import { BUILD } from "./build.js";
 import { CAT_ROWS } from "./catrows.js";
@@ -11,7 +11,7 @@ const AWARD_IDS = new Set(AWARD_LISTS.map(a => a.id));
 import { pagedCatalog, newBudget, toMeta, imdbMap, tmdb, titleInfo } from "./tmdb.js";
 import * as S from "./store.js";
 import * as I from "./importer.js";
-import { getUser, linkCreate, linkRead, datastoreMeta, datastorePut, libraryItem, reorderAddons } from "./stremio.js";
+import { getUser, linkCreate, linkRead, datastoreMeta, datastorePut, libraryItem, reorderAddons, addonCollectionGet } from "./stremio.js";
 import { configurePage, importPage, actPage, sharePage, historySetupPage, markPage, untaggedPage, LOGO_SVG, HISTORY_SVG, tileSvg } from "./pages.js";
 import { PROVIDERS, REGIONS, normalizeProviders, MOVIE_GENRES, TV_GENRES } from "./providers.js";
 import { MICROGENRES, MG_BY_ID, matchMicrogenres, mgString, mgCurrent, familyOf, FAMILIES, mgByName } from "./microgenres.js";
@@ -24,9 +24,11 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(ALS.run({ used: 0 }, async () => {
       const e2 = { ...env, DB: countingDB(env.DB) };
-      const odd = new Date(event.scheduledTime || Date.now()).getUTCHours() % 2;
-      try { console.log(odd ? "updates" : "awards", JSON.stringify(odd ? await autoUpdate(e2) : await syncAwards(e2))); }
-      catch (e) { console.error(odd ? "updates" : "awards", e && e.stack || e); }
+      // every ten minutes: new versions into connected accounts; every other hour (at :17): one awards page
+      const awards = event.cron === "17 */2 * * *", job = awards ? "awards" : "updates";
+      if (!awards && new Date(event.scheduledTime || Date.now()).getUTCMinutes() < 10) await countUsage(e2).catch(e => console.error("usage", e && e.stack || e));
+      try { console.log(job, JSON.stringify(awards ? await syncAwards(e2) : await autoUpdate(e2))); }
+      catch (e) { console.error(job, e && e.stack || e); }
     }));
   },
   async fetch(req, env, ctx) {
@@ -62,6 +64,10 @@ async function route(req, env, ctx, url, origin, p) {
   if (p[0] === "history.svg") return new Response(HISTORY_SVG, { headers: { "content-type": "image/svg+xml", "cache-control": "max-age=86400", ...CORS } });
   if (p[0] === "tile" && p[1]) return new Response(tileSvg(p[1].replace(/\.svg$/, "")), { headers: { "content-type": "image/svg+xml", "cache-control": "max-age=86400", ...CORS } });
   if (p[0] === "manifest.json") return json(publicManifest(origin));
+  if (p[0] === "api" && p[1] === "usage") {
+    const row = await env.DB.prepare("SELECT v FROM site_stats WHERE k='usage'").first().catch(() => null);
+    return json(row ? JSON.parse(row.v) : { week: 0 }, 200, { "cache-control": "max-age=600" });
+  }
   if (p[0] === "version.json") return json({ version: VERSION, build: BUILD }, 200, { "cache-control": "no-store" });
   if ((p[0] === "history" || p[0] === "watched") && p[1] === "manifest.json") return json(publicManifest(origin, "history"));
   if (p[0] === "history" || p[0] === "watched") return html(historySetupPage({ origin }));
@@ -108,6 +114,9 @@ async function route(req, env, ctx, url, origin, p) {
     return json({ error: "Unknown install link. Set Mycelium up again at " + origin + "/configure" }, 404);
   }
   const T = user.token;
+  // Stremio is using this copy: note the day, once a day (for the total on the setup page)
+  if (user.seen !== today() && p.slice(1, 4).some(x => x === "catalog" || x === "meta" || x === "stream" || x === "subtitles"))
+    ctx.waitUntil(env.DB.prepare("UPDATE users SET seen=? WHERE uid=?").bind(today(), user.uid).run().catch(() => {}));
 
   if (p[1] === "manifest.json") {
     await ensureHomeServices(env, user).catch(() => {});
@@ -289,8 +298,8 @@ async function api(req, env, ctx, url, origin, user, p) {
       const keep = ["mgTop", "mgAll", "histV", "batches", "origin", "servedBuild", "autoBuild", "homeServices", "homeServicesFor"];
       const hadSubs = subsOn(user);
       user.settings = { ...sanitizeSettings(b, user.settings), ...Object.fromEntries(keep.map(k => [k, user.settings[k]])) };
-      // the subtitles add-on was turned on or off: accounts kept up to date get it (or lose it) at the next hourly run
-      if (hadSubs !== subsOn(user)) user.settings.autoBuild = "";
+      // the subtitles add-on was turned on or off: accounts kept up to date get it (or lose it) within minutes
+      if (hadSubs !== subsOn(user) && user.settings.autoBuild) user.settings.autoBuild = "changed";
       await S.saveSettings(env, user);
       await ensureHomeServices(env, user).catch(() => {});
     }
@@ -410,10 +419,13 @@ async function api(req, env, ctx, url, origin, user, p) {
     return json({ ok: true });
   }
   if (p[0] === "addon-order" && req.method === "POST") {
-    let key = null;
+    let key = null, stored = false;
     if (/^[A-Za-z0-9+/=_-]{20,200}$/.test(b.authKey || "")) key = b.authKey;        // from the page's own code login (kept only with "keep up to date")
     else if (b.code) { key = await linkRead(String(b.code)); if (!key) return json({ pending: true }); }
-    else if (user.auth_enc) key = await S.authKeyOf(env, user);
+    else if (user.auth_enc) {
+      stored = true; key = await S.authKeyOf(env, user);
+      try { await getUser(key); } catch { return json({ needCode: true }); }        // that sign-in has ended: ask for a new code
+    }
     else return json({ needCode: true });
     await ensureHomeServices(env, user).catch(() => {});
     const fresh = await freshAddons(env, user, origin);
@@ -422,8 +434,9 @@ async function api(req, env, ctx, url, origin, user, p) {
       const r = await reorderAddons(key, where, [ADDON_ID, HISTORY_ID], fresh);
       if (r.ok) {
         user.settings.servedBuild = user.settings.autoBuild = BUILD;
+        user.settings.origin = origin; delete user.settings.autoTries;
         // "keep up to date": the account stays connected, so each new version goes into it by itself (and Watched syncs)
-        if (b.keep && !user.auth_enc) { try { await S.connectHistory(env, user, key); user.settings.autoUpdate = true; r.kept = true; } catch { /* key refused: installed, not kept */ } }
+        if (b.keep && !stored) { try { await S.connectHistory(env, user, key); user.settings.autoUpdate = true; r.kept = true; } catch { /* key refused: installed, not kept */ } }
         await S.saveSettings(env, user).catch(() => {});
       }
       return json(r);
@@ -855,22 +868,50 @@ function tvSafe(user, m) {
 
 // ── automatic updates: a new version of the add-ons goes into the Stremio account of everyone who connected theirs,
 // a few accounts per run (each takes about six of the run's 50 requests). Only where Mycelium is still installed.
-async function autoUpdate(env) {
-  const rows = (await env.DB.prepare("SELECT * FROM users WHERE auth_enc IS NOT NULL").all()).results || [];
-  let updated = 0, skipped = 0, failed = 0, waiting = 0;
-  for (const row of rows) {
-    const user = S.rowToUser(row);
-    if (user.settings.autoUpdate === false || user.settings.autoBuild === BUILD || !user.settings.origin) continue;
-    if (!room(8)) { waiting++; continue; }
-    try {
+// Only accounts that used an install or update button themselves (autoBuild is set then), and only where this very copy
+// of Mycelium is still in the Stremio account: its own link there also says which address the site is on.
+async function autoUpdate(env, max = 3) {
+  const due = (await env.DB.prepare("SELECT uid FROM users INDEXED BY users_connected WHERE auth_enc IS NOT NULL "
+    + "AND json_extract(settings,'$.autoBuild') IS NOT NULL AND json_extract(settings,'$.autoBuild') <> ? "
+    + "AND COALESCE(json_extract(settings,'$.autoUpdate'),1) <> 0 ORDER BY RANDOM() LIMIT ?").bind(BUILD, max).all()).results || [];
+  let updated = 0, skipped = 0, failed = 0;
+  for (const { uid } of due) {
+    if (!room(9)) break;
+    const user = S.rowToUser(await env.DB.prepare("SELECT * FROM users WHERE uid=?").bind(uid).first());
+    if (!user) continue;
+    // counted before the work: a run that Cloudflare cuts short counts as a try too, so no account can block the others
+    const tries = user.settings.autoTries = (user.settings.autoTries || 0) + 1;
+    let done = true;
+    await S.saveSettings(env, user).catch(() => {});
+    if (tries <= 3) try {
       const key = await S.authKeyOf(env, user);
-      const r = await reorderAddons(key, "keep", [ADDON_ID, HISTORY_ID], await freshAddons(env, user, user.settings.origin), { onlyIfInstalled: true });
-      if (r.ok) { updated++; user.settings.servedBuild = BUILD; } else skipped++;
-    } catch { failed++; }                       // a revoked or expired key: tried again with the next version
-    user.settings.autoBuild = BUILD;
+      const current = (await addonCollectionGet(key)).addons || [];
+      const mine = current.find(a => (a.transportUrl || "").includes(`/${user.token}/`) && (a.manifest || {}).id !== SUBS_ID);
+      if (!mine) skipped++;                     // they removed it, or use another copy: leave the account alone
+      else {
+        const origin = new URL(mine.transportUrl).origin;
+        const r = await reorderAddons(key, "keep", [ADDON_ID, HISTORY_ID], await freshAddons(env, user, origin), { current });
+        if (r.ok) { updated++; user.settings.servedBuild = BUILD; user.settings.origin = origin; } else skipped++;
+      }
+    } catch (e) {                               // Stremio was busy, or the sign-in ended: three tries, then wait for the next version
+      failed++;
+      done = tries >= 3;
+      console.error("update", String(e && e.message || e).slice(0, 120));
+    }
+    if (done) { user.settings.autoBuild = BUILD; delete user.settings.autoTries; }
     await S.saveSettings(env, user).catch(() => {});
   }
-  return { build: BUILD, updated, skipped, failed, waiting };
+  return { build: BUILD, due: due.length, updated, skipped, failed };
+}
+
+// ── how many copies Stremio used in the last seven days (days start at midnight UTC) ──
+const today = () => Math.floor(Date.now() / 864e5);
+async function countUsage(env) {
+  const r = await env.DB.prepare("SELECT COUNT(*) week, MIN(seen) first FROM users WHERE seen IS NOT NULL AND seen > ?").bind(today() - 7).first();
+  const had = await env.DB.prepare("SELECT v FROM site_stats WHERE k='usage'").first();
+  // "since": the first day anything was counted, so the page can say so until a full week has passed
+  const since = (had && JSON.parse(had.v).since) || r.first || today();
+  await env.DB.prepare("INSERT OR REPLACE INTO site_stats (k, v) VALUES ('usage', ?)").bind(JSON.stringify({ week: r.week, since, days: today() - since + 1 })).run();
 }
 
 // ── which services get Home rows: the six most popular (per TMDB) in your home region ──

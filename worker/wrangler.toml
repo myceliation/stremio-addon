@@ -13,7 +13,8 @@ migrations_dir = "migrations"
 [observability]
 enabled = true
 
-# Once an hour Cloudflare re-reads one festival or award page on Wikipedia and adds new winners and nominees
+# Every other hour Cloudflare re-reads one festival or award page on Wikipedia and adds new winners and nominees
 # (src/awardsync.js). Free plan; nothing on your PC or anywhere else needs to run.
 [triggers]
-crons = ["17 * * * *"]
+# Every ten minutes: puts a new version into the Stremio accounts that asked to be kept up to date.
+crons = ["17 */2 * * *", "*/10 * * * *"]

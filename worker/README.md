@@ -96,6 +96,13 @@ to remove it the same way.
 - **Cost:** the timing work for a title is done once and stored for 30 days, so later viewers
   get it straight away. Retimed files are also stored for a week.
 
+## What Mycelium stores
+
+Each copy has a random ID, its settings, and the titles, lists and ratings you add. If you connect
+Stremio, its sign-in key is stored encrypted, along with a copy of your watch history. Mycelium does
+not store your email address. It also notes the last day Stremio used your copy, which is how the
+setup page counts copies in use. "Delete my Mycelium data" on the settings page removes all of it.
+
 ## Moving over from the offline suite
 
 1. Deploy (below) and press **Create my Mycelium** on the setup page. Install it, then

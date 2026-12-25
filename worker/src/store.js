@@ -80,7 +80,16 @@ export async function insertMany(env, table, cols, rows, tail = "ON CONFLICT DO 
 }
 
 // ── users ────────────────────────────────────────────────────────────────────
-export const rowToUser = r => r && { ...r, settings: mergeSettings(JSON.parse(r.settings || "{}")) };
+// The full list of streaming services is 79 KB. It is the same for everyone who hasn't changed it, so it is stored as the
+// word "full" and filled in again when read. Without this, new accounts filled the free 500 MB database.
+const FULL_PROVIDERS = JSON.stringify(FULL_SETUP.providers);
+export const packSettings = s => JSON.stringify(JSON.stringify(s.providers) === FULL_PROVIDERS ? { ...s, providers: "full" } : s);
+export function unpackSettings(text) {
+  const s = JSON.parse(text || "{}");
+  if (s.providers === "full") s.providers = structuredClone(FULL_SETUP.providers);
+  return s;
+}
+export const rowToUser = r => r && { ...r, settings: mergeSettings(unpackSettings(r.settings)) };
 
 export async function userByToken(env, token) {
   if (!token || token.length < 30) return null;
@@ -92,13 +101,14 @@ export async function userByShare(env, share) {
 export async function createUser(env) {
   const u = { uid: randomId(16), token: randomId(32), share: randomId(12), settings: { ...structuredClone(DEFAULT_SETTINGS), ...structuredClone(FULL_SETUP) } };   // new accounts start complete
   await db(env).prepare("INSERT INTO users (uid, token, share, settings, created) VALUES (?,?,?,?,?)")
-    .bind(u.uid, u.token, u.share, JSON.stringify(u.settings), now()).run();
+    .bind(u.uid, u.token, u.share, packSettings(u.settings), now()).run();
   return u;
 }
 export const saveSettings = (env, user) =>
-  db(env).prepare("UPDATE users SET settings=? WHERE uid=?").bind(JSON.stringify(user.settings), user.uid).run();
+  db(env).prepare("UPDATE users SET settings=? WHERE uid=?").bind(packSettings(user.settings), user.uid).run();
 
 export async function deleteUser(env, user) {
+  await db(env).prepare("DELETE FROM job_rows WHERE job IN (SELECT id FROM jobs WHERE uid=?)").bind(user.uid).run();   // while the jobs still say whose they are
   await db(env).batch(["items", "lists", "ratings", "history", "jobs", "users"].map(t =>
     db(env).prepare(`DELETE FROM ${t} WHERE uid=?`).bind(user.uid)));
 }

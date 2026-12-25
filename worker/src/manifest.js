@@ -6,7 +6,7 @@ import { COUNTRY_NAMES, TMDB_SORTS, WIDE_COUNTRIES } from "./catalogs.js";
 import { warsFor, topicsFor, MADE_IN, SIDE_ALL, SIDE_OTHER, KINDS } from "./sides.js";
 
 export const ADDON_ID = "community.myceliation.mycelium";
-export const VERSION = "0.14.1";
+export const VERSION = "0.14.5";
 
 const skip = { name: "skip" };
 // Phones and TVs: Stremio's Android, iOS and TV apps show only the dropdown called "genre". So in the add-ons
@@ -219,11 +219,15 @@ export const sideShown = m => !!m.side && warsFor(m.type).some(w => w.id === m.s
 // a family's dropdown: "All" first, then A–Z (numbers in order, so decades and groups like "Oscars: …" sit together), "Everything else" last
 // (socionics types sit at the bottom, just above "Everything else"; Places goes settings, countries, regions, cities)
 const edge = m => m.allof ? 0 : m.catchall || m.name === "Everything else" ? 3 : m.bottom ? 2 : 1;
+const AZ = new Intl.Collator("en", { numeric: true, sensitivity: "base" });      // much faster than localeCompare
 export const byDropdown = (a, b, fam) => edge(a) - edge(b) || (fam === "places" ? (a.placeGroup || 0) - (b.placeGroup || 0) : 0)
-  || (a.sortKey || a.name).localeCompare(b.sortKey || b.name, "en", { numeric: true, sensitivity: "base" });
+  || AZ.compare(a.sortKey || a.name, b.sortKey || b.name);
 // The families are split over two add-ons per type (Stremio refuses an add-on whose description gets too big):
 // part 1 takes families in order until it holds about half of the total.
-const famCats = t => FAMILIES.map(([fam, label]) => {
+// The dropdowns are the same for everyone, so they are sorted once and kept (until the year changes).
+const FAM_CATS = {};
+const famCats = t => { const k = t + new Date().getUTCFullYear(); return (FAM_CATS[k] ||= sortFamCats(t)); };
+const sortFamCats = t => FAMILIES.map(([fam, label]) => {
   // "All: …" first, the family's "Everything else" last
   const names = MICROGENRES.filter(m => m.type === t && !sideShown(m) && familiesOf(m).includes(fam))
     .sort((a, b) => byDropdown(a, b, fam)).map(m => m.name);
@@ -275,7 +279,7 @@ export function microgenresManifest(user, origin, type, part = 1) {
 export const LIB_ALL = "Everything in your Library";
 const LIB_PARTS = new Map();
 function libParts(user, t) {
-  const s = user.settings, key = t + ":" + JSON.stringify(((s.mgAll || {})[t] || []).length) + ":" + ((s.mgAll || {})[t] || []).slice(0, 5).join();
+  const s = user.settings, key = t + ":" + ((s.mgAll || {})[t] || (s.mgTop || {})[t] || []).join();      // the whole list: two libraries must never share one
   if (LIB_PARTS.has(key)) return LIB_PARTS.get(key);
   const have = new Set(((s.mgAll || {})[t] || (s.mgTop || {})[t] || []).filter(id => MG_BY_ID[id] && MG_BY_ID[id].type === t));
   const extra = listExtras(t).filter(e => e.name !== "microgenre" && e.name !== "search");

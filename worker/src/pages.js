@@ -127,6 +127,7 @@ export function configurePage({ origin, providers, regions, microgenres, token =
   const body = `<div class="wrap">
 <h1><img src="/logo.svg" alt="">Mycelium</h1>
 <p class="lead">Your library, your own lists, watched and shelves, living inside Stremio, with Stremio's own Like and Love buttons feeding Loved and Liked. Paste or link any Letterboxd, IMDb, TMDB or Wikipedia list and it's scraped into whichever list you choose. Plus streaming-service rows, an honest Popular and In cinemas, ${MG_COUNT().all.toLocaleString("en")} microgenres and a genre mixer in search.</p>
+<p class="note hidden" id="usage" title="A copy counts when Stremio opens a row, title page or subtitle from it. Mycelium notes only the last day each copy was used."></p>
 
 <section class="card" id="signin">
   <h2>Get started</h2>
@@ -256,7 +257,7 @@ ${insideCard()}
       <p class="note">OpenSubtitles works with no key. Each site below adds more files to choose from and to check timing against. Each key is free: open the link, make an account, copy the key and paste it here. Keys are kept with your Mycelium settings, are used only to search that site for you, and are never shown in Stremio or shared through your share link.</p>
       ${SUB_KEYS.map(k => `<div class="row" style="margin-top:8px"><label for="subsKey_${k.id}" style="min-width:110px">${esc(k.name)}</label><input type="text" id="subsKey_${k.id}" autocomplete="off" spellcheck="false" placeholder="Paste your ${esc(k.name)} key" style="max-width:320px"><a class="btn ghost" href="${k.signup}" target="_blank" rel="noopener">Get a free key</a><span class="note">${esc(k.note)}</span></div>`).join("")}
     </details>
-    <p class="note">Choose at least one language and press Save changes. Then install the add-on: press the button below, or use "Install everything" at the top. If "Keep them up to date" is on, it is added within about an hour by itself, and removed the same way when you turn it off. Later changes to the languages need no reinstall.</p>
+    <p class="note">Choose at least one language and press Save changes. Then install the add-on: press the button below, or use "Install everything" at the top. If "Keep them up to date" is on, it is added by itself, usually within an hour, and removed the same way when you turn it off. Later changes to the languages need no reinstall.</p>
     <div class="row"><a class="btn" id="subsInstall">Open in Stremio app</a><a class="btn ghost" id="subsWeb" target="_blank" rel="noopener">Install on web.stremio.com</a><button class="btn ghost" id="subsCopy" type="button">Copy its link</button></div></div>
   </section>
 
@@ -390,6 +391,8 @@ $("wipe").onclick=async()=>{if(!confirm("Delete all your Mycelium lists, shelves
 $("signout").onclick=()=>{try{localStorage.removeItem("mycelium_token")}catch{};location.href="/configure"};
 function showSubs(){$("subsMore").classList.toggle("hidden",!$("subsOn").checked)}
 $("subsOn").onchange=showSubs;
+fetch("/api/usage").then(r=>r.json()).then(u=>{if(!u.week)return;
+  $("usage").innerHTML="<b>"+u.week.toLocaleString("en")+"</b> "+(u.week===1?"copy":"copies")+" of Mycelium used in Stremio "+(u.days>=7?"in the last 7 days":"since "+new Date(u.since*864e5).toLocaleDateString("en",{day:"numeric",month:"long",timeZone:"UTC"}));$("usage").classList.remove("hidden")}).catch(()=>{});
 if(token)load();
 `;
   return page("Mycelium for Stremio", body, script);
