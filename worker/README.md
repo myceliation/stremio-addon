@@ -52,7 +52,7 @@ Mycelium is everything the offline Stremio suite did, now as a hosted Stremio ad
   install time and lists add-ons in install order. A button on the settings page refreshes
   Mycelium and Watch History in your account and can move them to the top, on every device.
 - **Discovery rows:** Popular this week, Only in cinemas,
-  New on digital, Hidden gems, 533 microgenres (60 of them drawn from the author's own 17,000-title library: claymation, video nasties, canuxploitation, jidaigeki, tokusatsu, pre-Code, psychotronic…), your own described genres, a genre mixer in
+  New on digital, Hidden gems, about 3,300 microgenres (60 of them drawn from the author's own 17,000-title library: claymation, video nasties, canuxploitation, jidaigeki, tokusatsu, pre-Code, psychotronic…), your own described genres, a genre mixer in
   search, and Films by director / with actor.
 - **Optional Stremio connection:** a Watch history row, auto-merging finished titles into
   Watched, and copying any list into Stremio's own Library (Watched ones arrive marked
@@ -60,6 +60,41 @@ Mycelium is everything the offline Stremio suite did, now as a hosted Stremio ad
 
 No torrents and no streams, so it's safe to host publicly and to list in Stremio's
 Community catalog.
+
+## Mycelium Subtitles (optional, separate add-on)
+
+Mycelium Subtitles is its own add-on. It is off, and not installed, until you turn it on; Mycelium
+works the same without it. It supplies subtitles that fit the copy of the film you are playing. Most subtitle
+files online were made for a different copy: one starts 33 seconds later because it has an extra
+logo, another was made for a 25 fps DVD and drifts about 3 minutes behind a 24 fps Blu-ray by the
+end. Moving the subtitle delay can't fix the second kind.
+
+To turn it on, go to the bottom of your settings page, tick **Turn on Mycelium Subtitles**, choose up
+to three languages and save. Then install it with the button there, or with **Install everything in
+Stremio**. If your account is kept up to date, it is added within about an hour by itself. Untick it
+to remove it the same way.
+
+- **Every file is used.** Mycelium gathers every subtitle file for the title, in every language.
+  Files in other languages are used only to check timing: they are compared by when lines start,
+  so a lone French file can be checked against a dozen English and Spanish ones.
+- **Files are retimed, not just shifted.** Each of your language's files is fitted to each copy of
+  the film that was found: a later or earlier start, the 25 / 24 fps speed difference, and scenes
+  that one copy has and another lacks.
+- **Each entry says what it is.** For example:
+  `FR · 1 · Best match · BluRay 1080p · 24 fps · shifted −0.4 s · OpenSubtitles` or
+  `FR · 2 · Starts 33 s later · DVDRip iMBT · made for 25 fps, slowed 4% · OpenSubtitles`.
+  Entry 1 is the best guess: a file made for your exact video file comes first, then one whose
+  release name matches your file's, then one at your copy's frame rate. When the file names give
+  no clue to the frame rate, the entry says "speed unknown".
+- **Phones and TVs:** some Stremio layouts show only the add-on name, not the entry's label.
+  There, entry 1 is the one to try first.
+- **Sources:** OpenSubtitles and, for TV episodes, Addic7ed (through Gestdown) need no key.
+  OpenSubtitles' free feed sends only part of its catalogue, so some films lack a language there.
+  SubDL, SubSource and Wyzie Subs fill those gaps and need a free key of
+  your own: paste it under "More subtitle sites" in the same section, which links to each
+  site's sign-up page. SubDL is searched now; SubSource and Wyzie keys are stored for an update.
+- **Cost:** the timing work for a title is done once and stored for 30 days, so later viewers
+  get it straight away. Retimed files are also stored for a week.
 
 ## Moving over from the offline suite
 
@@ -151,6 +186,10 @@ daily limits, requests just fail until the next day.
   when you press Disconnect. The code login itself runs in your browser or in the Mycelium window,
   because Stremio's code service doesn't answer Cloudflare's servers. Signing that session out in Stremio also revokes it.
   Email and password are never asked for.
+- **Subtitle-site keys** you paste are stored with your settings and used only to search that
+  site for you. The settings page shows them only as their last four characters, Stremio
+  never sees them, and "Start from someone's setup" never copies them. Subtitle links hold the
+  file and its new timing, nothing about you.
 - Account creation is rate-limited per IP. "Delete my Mycelium data" wipes everything for that
   install.
 
@@ -168,6 +207,9 @@ npm install
 npx wrangler d1 migrations apply mycelium --local
 npx wrangler dev        # local workerd + local D1; secrets go in .dev.vars (TMDB_KEY, AUTH_SECRET, DEV_NO_RATELIMIT=1)
 ```
+
+Tests: `node test/subs.mjs` (subtitles, offline), `node test/subslive.mjs fra` (real titles,
+no server needed), `node test/smoke.mjs` and `node test/subsdev.mjs` (both need `wrangler dev`).
 
 Microgenres live in `src/microgenres.js` (TMDB discover params; keyword ids were resolved
 against TMDB and every entry returns at least 18 titles).

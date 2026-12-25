@@ -69,5 +69,14 @@ if (!secrets.includes("AUTH_SECRET")) {
   console.log(capture(["secret", "put", "AUTH_SECRET"], randomBytes(32).toString("base64url") + "\n"));
   console.log("AUTH_SECRET created. Keep it: changing it signs everyone out.");
 }
+// 4b. optional subtitle-site keys (fallbacks for viewers who haven't pasted their own), from api-keys.json in the
+// Claude folder if it is there. Names it may use: SUBDL_API_KEY, SUBSOURCE_API_KEY, WYZIE_API_KEY.
+try {
+  const keys = JSON.parse(readFileSync(new URL("../../../../api-keys.json", import.meta.url), "utf8"));
+  for (const [file, secret] of [["SUBDL_API_KEY", "SUBDL_KEY"], ["SUBSOURCE_API_KEY", "SUBSOURCE_KEY"], ["WYZIE_API_KEY", "WYZIE_KEY"]]) {
+    const v = String(keys[file] || "").trim();
+    if (v && !secrets.includes(secret)) { capture(["secret", "put", secret], v + "\n"); console.log(`${secret} saved as a Worker secret.`); }
+  }
+} catch { /* no api-keys.json: subtitles still work from OpenSubtitles */ }
 // publishing to Stremio's community list is step 6 in the Mycelium window, once you've tried it
 console.log("\nDone. The new version is live. You can close this window.\n");

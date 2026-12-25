@@ -14,7 +14,7 @@ import tkinter as tk
 import urllib.error
 import urllib.request
 import webbrowser
-from tkinter import messagebox, scrolledtext, simpledialog
+from tkinter import filedialog, messagebox, scrolledtext, simpledialog
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
@@ -26,6 +26,12 @@ IDS = ("community.myceliation.mycelium", "community.myceliation.watchhistory")
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 NEW_CONSOLE = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
 GREEN, RED, AMBER, GRAY = "#2ecc71", "#e74c3c", "#f39c12", "gray"
+SUB_NAMES = {"ara": "Arabic", "bul": "Bulgarian", "zho": "Chinese", "hrv": "Croatian", "ces": "Czech", "dan": "Danish", "nld": "Dutch",
+             "eng": "English", "est": "Estonian", "fin": "Finnish", "fra": "French", "deu": "German", "ell": "Greek", "heb": "Hebrew",
+             "hin": "Hindi", "hun": "Hungarian", "ind": "Indonesian", "ita": "Italian", "jpn": "Japanese", "kor": "Korean",
+             "nor": "Norwegian", "fas": "Persian", "pol": "Polish", "por": "Portuguese", "pob": "Portuguese (Brazil)",
+             "ron": "Romanian", "rus": "Russian", "srp": "Serbian", "slk": "Slovak", "slv": "Slovenian", "spa": "Spanish",
+             "swe": "Swedish", "tha": "Thai", "tur": "Turkish", "ukr": "Ukrainian", "vie": "Vietnamese"}
 
 
 # ── helpers ────────────────────────────────────────────────────────────────────
@@ -118,7 +124,8 @@ class App(tk.Tk):
         st.pack(fill="x", padx=12, pady=(12, 4))
         self.dots, self.texts = {}, {}
         for row, (key, name) in enumerate([("site", "Online site"), ("copy", "Your copy"),
-                                           ("stremio", "In Stremio"), ("sync", "History sync"), ("library", "Your library")]):
+                                           ("stremio", "In Stremio"), ("sync", "History sync"), ("subs", "Subtitles"),
+                                           ("library", "Your library")]):
             d = tk.Label(st, text="●", font=("Segoe UI", 14), fg=GRAY)
             d.grid(row=row, column=0, padx=(0, 6))
             tk.Label(st, text=name, font=("Segoe UI", 10), width=11, anchor="w").grid(row=row, column=1, sticky="w")
@@ -147,7 +154,7 @@ class App(tk.Tk):
         util = tk.Frame(self)
         util.pack(fill="x", padx=14, pady=(4, 10))
         for text, cmd in [("⚙ Settings page", self.open_settings), ("🖥 Stremio with Mycelium", self.open_stremio_ui),
-                          ("🧹 Remove add-ons…", self.remove_addons), ("↻ Refresh", self.refresh)]:
+                          ("🧹 Remove add-ons…", self.remove_addons), ("🎙 Subtitles from the dub…", self.do_dubtitles), ("↻ Refresh", self.refresh)]:
             tk.Button(util, text=text, font=("Segoe UI", 9), relief="flat", bg="#ecf0f1", fg="#555",
                       command=cmd).pack(side="left", padx=(0, 6))
 
@@ -223,6 +230,7 @@ class App(tk.Tk):
                 ui("sync", GRAY, "unknown")
         else:
             ui("sync", GRAY, "off")
+        self._check_subs(ui, base, token)
         if os.path.exists(PROGRESS):
             try:
                 done = json.load(open(PROGRESS))
@@ -232,6 +240,39 @@ class App(tk.Tk):
                 ui("library", GREEN, "copied")
         else:
             ui("library", GRAY, "not copied (optional; try it first)")
+
+    def do_dubtitles(self):
+        """Writes subtitles from a film's dubbed audio (tools/dubtitles.py), so the words match what is said."""
+        video = filedialog.askopenfilename(parent=self, title="Choose the film (with the dubbed audio track)",
+                                           filetypes=[("Video", "*.mkv *.mp4 *.avi *.m4v *.mov"), ("All files", "*.*")])
+        if not video:
+            return
+        lang = simpledialog.askstring("Subtitles from the dub", "Language of the dub to write down (fr, es, de, it…):",
+                                      initialvalue="fr", parent=self)
+        if not lang:
+            return
+        names = simpledialog.askstring("Subtitles from the dub", "Optional: names in the film, separated by commas, so they "
+                                       "are spelled right (for example Wonka, Charlie, Oompa Loompa):", parent=self) or ""
+        venv = os.path.join(ROOT, ".venv", "Scripts", "python.exe")   # Whisper lives in the project's own Python
+        self.run_in_window("Subtitles from the dub (this takes a while: about half the film's length)",
+                           [venv if os.path.exists(venv) else console_python(), "-u", os.path.join(ROOT, "tools", "dubtitles.py"), video, "--lang", lang.strip().lower(),
+                            "--names", names],
+                           then=lambda out, code: code == 0 and os.startfile(os.path.join(ROOT, "data", "dubtitles")))
+
+    def _check_subs(self, ui, base, token):
+        """Synced subtitles: are they on, in which languages, and does a known title (Corpse Bride) get entries?"""
+        if not token:
+            return ui("subs", GRAY, "off")
+        try:
+            sb = ((http(f"{base}/{token}/api/settings") or {}).get("settings") or {}).get("subs") or {}
+            if not sb.get("on"):
+                return ui("subs", GRAY, "off (optional add-on: turn it on at the bottom of your settings page)")
+            names = ", ".join(SUB_NAMES.get(l, l) for l in sb.get("langs") or [])
+            n = len((http(f"{base}/{token}/subs/subtitles/movie/tt0121164.json", timeout=40) or {}).get("subtitles") or [])
+            ui("subs", GREEN if n else AMBER, f"on, {names}: test title found {n} entries" if n
+               else f"on, {names}: the test title (Corpse Bride) found none; do step 1 if the site is out of date")
+        except Exception as e:
+            ui("subs", RED, f"check failed ({str(e)[:40]}): do step 1")
 
     # ── output window for long jobs ─────────────────────────────────────────
     def run_in_window(self, title, args, then=None):

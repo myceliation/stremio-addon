@@ -6,7 +6,7 @@ import { COUNTRY_NAMES, TMDB_SORTS, WIDE_COUNTRIES } from "./catalogs.js";
 import { warsFor, topicsFor, MADE_IN, SIDE_ALL, SIDE_OTHER, KINDS } from "./sides.js";
 
 export const ADDON_ID = "community.myceliation.mycelium";
-export const VERSION = "0.12.5";
+export const VERSION = "0.14.1";
 
 const skip = { name: "skip" };
 // Phones and TVs: Stremio's Android, iOS and TV apps show only the dropdown called "genre". So in the add-ons
@@ -219,7 +219,7 @@ export const sideShown = m => !!m.side && warsFor(m.type).some(w => w.id === m.s
 // a family's dropdown: "All" first, then A–Z (numbers in order, so decades and groups like "Oscars: …" sit together), "Everything else" last
 // (socionics types sit at the bottom, just above "Everything else"; Places goes settings, countries, regions, cities)
 const edge = m => m.allof ? 0 : m.catchall || m.name === "Everything else" ? 3 : m.bottom ? 2 : 1;
-const byDropdown = (a, b, fam) => edge(a) - edge(b) || (fam === "places" ? (a.placeGroup || 0) - (b.placeGroup || 0) : 0)
+export const byDropdown = (a, b, fam) => edge(a) - edge(b) || (fam === "places" ? (a.placeGroup || 0) - (b.placeGroup || 0) : 0)
   || (a.sortKey || a.name).localeCompare(b.sortKey || b.name, "en", { numeric: true, sensitivity: "base" });
 // The families are split over two add-ons per type (Stremio refuses an add-on whose description gets too big):
 // part 1 takes families in order until it holds about half of the total.
@@ -373,6 +373,20 @@ export function historyManifest(user, origin) {
     logo: origin + "/history.svg", types: ["movie", "series"], idPrefixes: ["tt"],
     resources: ["catalog", { name: "stream", types: ["movie", "series"], idPrefixes: ["tt"] }],
     catalogs: cats,
+    behaviorHints: { configurable: true, configurationRequired: false },
+  };
+}
+
+// ── Mycelium Subtitles: a separate add-on, installed only when it is turned on in the settings page ──
+export const SUBS_ID = ADDON_ID + ".subtitles";
+export const subsOn = user => !!(user.settings.subs && user.settings.subs.on && (user.settings.subs.langs || []).length);
+export function subsManifest(origin) {
+  return {
+    id: SUBS_ID, version: VERSION, name: "Mycelium Subtitles",
+    description: "Optional. Finds subtitle files in your languages and retimes them to fit the copy you are playing. "
+      + "Choose languages, or turn it off, at " + origin + "/configure",
+    logo: origin + "/logo.svg", types: ["movie", "series"], idPrefixes: ["tt"],
+    resources: [{ name: "subtitles", types: ["movie", "series"], idPrefixes: ["tt"] }], catalogs: [],
     behaviorHints: { configurable: true, configurationRequired: false },
   };
 }

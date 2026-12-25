@@ -1,6 +1,10 @@
 import { esc } from "./util.js";
-import { MG_COUNT, FAMILIES, FAMILY_GROUPS, MICROGENRES, familiesOf } from "./microgenres.js";
+import { MG_COUNT, FAMILIES, FAMILY_GROUPS, MICROGENRES, familiesOf, familyOf } from "./microgenres.js";
+import { byDropdown } from "./manifest.js";
 import { extractCandidates, parseCsv, csvCandidates } from "./extract.js";
+import { SUB_LANGS, SUB_KEYS } from "./subtitles.js";
+
+const subLangOptions = () => '<option value="">None</option>' + Object.entries(SUB_LANGS).sort((a, b) => a[1].localeCompare(b[1])).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("");
 
 export const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><rect width="256" height="256" rx="56" fill="#1a1a24"/><path d="M128 52c-46 0-78 26-78 58 0 9 7 14 16 14h124c9 0 16-5 16-14 0-32-32-58-78-58z" fill="#7c6ef7"/><circle cx="104" cy="88" r="9" fill="#e8e8f0" opacity=".85"/><circle cx="146" cy="76" r="6" fill="#e8e8f0" opacity=".85"/><circle cx="160" cy="100" r="7" fill="#e8e8f0" opacity=".85"/><path d="M114 124h28l6 62c1 10-6 18-20 18s-21-8-20-18z" fill="#c96cf7"/><path d="M128 204c-18 6-40 4-58 16M128 204c18 6 40 4 58 16M128 204v28" stroke="#7c6ef7" stroke-width="5" fill="none" stroke-linecap="round" opacity=".7"/></svg>`;
 
@@ -54,6 +58,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:.9rem;margin-top:12p
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--s2);border:1px solid var(--accent);padding:10px 16px;border-radius:8px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .mg-search{margin-bottom:10px}
+.mg-fam{grid-column:1/-1;margin:12px 0 0;font-size:15px}
 .tmdb{color:var(--muted);font-size:.78rem;margin-top:30px}
 .stat{display:inline-flex;flex-direction:column;background:var(--s2);border-radius:8px;padding:8px 12px;min-width:110px}
 .stat b{font-size:1.2rem}.stat span{color:var(--muted);font-size:.78rem}
@@ -88,6 +93,17 @@ async function codeLogin(show){let c={};try{c=await(await fetch("https://link.st
   throw new Error("The code expired. Try again.")}
 `;
 
+
+// The Home-row picker lists microgenres the way Discover does: by family, in Discover's order, sorted inside each one.
+// A row that sits in two families is listed once, under its first, so each box is ticked and saved once.
+function mgPicker(microgenres) {
+  const label = Object.fromEntries(FAMILIES), by = {};
+  for (const m of microgenres) (by[familyOf(m)] ||= []).push(m);
+  const order = [...new Set([...FAMILY_GROUPS.flatMap(([, fams]) => fams), ...Object.keys(by)])];
+  return order.filter(f => by[f]).map(f => `<h3 class="mg-fam">${esc(label[f] || "More")}</h3>` + by[f]
+    .sort((a, b) => byDropdown(a, b, f) || a.type.localeCompare(b.type))
+    .map(m => `<label class="chk" data-name="${esc((m.name + " " + m.long + " " + (label[f] || "")).toLowerCase())}" title="${esc(m.long)}"><input type="checkbox" value="${m.id}">${esc(m.name)}${m.type === "series" ? " (series)" : ""}</label>`).join("")).join("");
+}
 
 // "What's inside": every family with its number of microgenres, in the same lumps as in Stremio (worked out, so it never goes stale)
 function insideCard() {
@@ -210,8 +226,7 @@ ${insideCard()}
     <p class="note">You don't need to pick anything here to get microgenres: all ${MG_COUNT().all.toLocaleString("en")} are already in Stremio's Discover, in the 🍄 Mycelium add-ons (one dropdown per family). Ticking one here also gives it its own row on your Home board. Up to 20, because Stremio loads every Home row each time you open it, and it refuses an add-on that gets too big. Every title's page also lists its microgenres as links. ${token ? `<a href="/${token}/untagged">See the titles in your Library that fall in no microgenre</a>.` : ""}</p>
     <div class="row" style="margin-top:10px"><input type="text" class="mg-search" id="mgSearch" placeholder="Filter microgenres" style="max-width:300px;margin:0">
       <button class="btn ghost" id="mgNone" type="button">Clear</button></div>
-    <div class="grid" id="mgs" style="max-height:420px;overflow:auto;margin-top:8px">${microgenres.map(m =>
-      `<label class="chk" data-name="${esc(m.long.toLowerCase())}"><input type="checkbox" value="${m.id}">${esc(m.long)}${m.type === "series" ? " (series)" : ""}</label>`).join("")}</div>
+    <div class="grid" id="mgs" style="max-height:420px;overflow:auto;margin-top:8px">${mgPicker(microgenres)}</div>
   </section>
 
   <section class="card">
@@ -226,6 +241,23 @@ ${insideCard()}
     <label for="displayName">Name shown to friends</label>
     <input type="text" id="displayName" placeholder="e.g. Guy" style="max-width:280px;margin:4px 0 10px">
     <div class="row" style="margin-top:8px"><a class="btn" id="shareLink" target="_blank" rel="noopener">Open my share page</a><button class="btn ghost" id="copyShare" type="button">Copy share link</button></div>
+  </section>
+
+  <section class="card" id="subtitles">
+    <h2>Subtitles (optional, separate add-on)</h2>
+    <p class="note">Off unless you turn it on. <b>Mycelium Subtitles</b> is its own add-on, so Mycelium works the same without it. It finds every subtitle file for the title you play, in every language, and retimes your language's files to fit your copy of the film: late or early starts, 25 and 24 fps copies, and different cuts. Files in other languages are used only to check the timing. In the player's subtitle menu each entry says what it is, for example “FR · 1 · Best match · BluRay 1080p · 24 fps · shifted −0.4 s · OpenSubtitles”. Entry 1 is the best guess. Some phone and TV apps show only the add-on name, so keep to entry 1 there unless it is wrong.</p>
+    <div class="row" style="margin-top:10px">
+      <label class="chk"><input type="checkbox" id="subsOn"> Turn on Mycelium Subtitles</label></div>
+    <div id="subsMore" class="hidden"><div class="row" style="margin-top:10px">
+      <label for="subsLang1">Languages</label><select id="subsLang1" style="width:auto">${subLangOptions()}</select><select id="subsLang2" style="width:auto">${subLangOptions()}</select><select id="subsLang3" style="width:auto">${subLangOptions()}</select>
+      <label for="subsPer">Entries per language</label><select id="subsPer" style="width:auto">${[1, 2, 3, 4, 5, 6, 8].map(n => `<option value="${n}">${n}</option>`).join("")}</select>
+    </div>
+    <details style="margin-top:12px"><summary>More subtitle sites (optional, free keys)</summary>
+      <p class="note">OpenSubtitles works with no key. Each site below adds more files to choose from and to check timing against. Each key is free: open the link, make an account, copy the key and paste it here. Keys are kept with your Mycelium settings, are used only to search that site for you, and are never shown in Stremio or shared through your share link.</p>
+      ${SUB_KEYS.map(k => `<div class="row" style="margin-top:8px"><label for="subsKey_${k.id}" style="min-width:110px">${esc(k.name)}</label><input type="text" id="subsKey_${k.id}" autocomplete="off" spellcheck="false" placeholder="Paste your ${esc(k.name)} key" style="max-width:320px"><a class="btn ghost" href="${k.signup}" target="_blank" rel="noopener">Get a free key</a><span class="note">${esc(k.note)}</span></div>`).join("")}
+    </details>
+    <p class="note">Choose at least one language and press Save changes. Then install the add-on: press the button below, or use "Install everything" at the top. If "Keep them up to date" is on, it is added within about an hour by itself, and removed the same way when you turn it off. Later changes to the languages need no reinstall.</p>
+    <div class="row"><a class="btn" id="subsInstall">Open in Stremio app</a><a class="btn ghost" id="subsWeb" target="_blank" rel="noopener">Install on web.stremio.com</a><button class="btn ghost" id="subsCopy" type="button">Copy its link</button></div></div>
   </section>
 
   <div class="row"><button class="btn primary" id="save" type="button">Save changes</button><button class="btn ghost" id="signout" type="button">Forget this browser</button>
@@ -327,17 +359,18 @@ $("provNone").onclick=()=>{chosenProv.clear();drawProv()};
 window._unusedMgAll=()=>document.querySelectorAll("#mgs label:not(.hidden) input").forEach(c=>c.checked=true);
 $("mgNone").onclick=()=>document.querySelectorAll("#mgs input").forEach(c=>c.checked=false);
 $("mgs").onchange=e=>{if(e.target.checked&&document.querySelectorAll("#mgs input:checked").length>20){e.target.checked=false;toast("Up to 20 Home rows. All of them are in Discover already.")}};
-$("mgSearch").oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll("#mgs label").forEach(l=>l.classList.toggle("hidden",!!q&&!l.dataset.name.includes(q)))};
+$("mgSearch").oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll("#mgs label").forEach(l=>l.classList.toggle("hidden",!!q&&!l.dataset.name.includes(q)));document.querySelectorAll("#mgs .mg-fam").forEach(h=>{let n=h.nextElementSibling,any=false;while(n&&n.tagName==="LABEL"){if(!n.classList.contains("hidden"))any=true;n=n.nextElementSibling}h.classList.toggle("hidden",!any)})};
 async function load(quiet){
   const r=await fetch("/"+token+"/api/settings");if(!r.ok){try{localStorage.removeItem("mycelium_token")}catch{};token="";return}
   state=await r.json();const s=state.settings;
   $("signin").classList.add("hidden");$("settings").classList.remove("hidden");
-  installButtons(state.install,"installApp","installWeb","copyUrl");addonLinks();$("historyLink").href="/"+token+"/history";
+  installButtons(state.install,"installApp","installWeb","copyUrl");installButtons(state.installSubs,"subsInstall","subsWeb","subsCopy");addonLinks();$("historyLink").href="/"+token+"/history";
   $("importLink").href="/"+token+"/import";$("shareLink").href=state.share;$("copyShare").onclick=()=>{navigator.clipboard.writeText(state.share);toast("Share link copied")};
   renderLists();showHist(!!state.historyConnected);
   if(quiet)return;
   document.querySelectorAll("[data-row]").forEach(c=>c.checked=!!s.rows[c.dataset.row]);
   initServices(s);["hideIgnored","hideWatched","shelveButton"].forEach(k=>$(k).checked=!!s[k]);$("autoUpdate").checked=s.autoUpdate!==false;$("plainNames").checked=!!s.plainNames;$("mgLinks").checked=s.mgLinks!==false;$("serviceRows").checked=!!s.serviceRows;$("serviceHome").checked=!!s.serviceHome;$("displayName").value=s.displayName||"";
+  {const sb=s.subs||{};$("subsOn").checked=!!sb.on;[1,2,3].forEach(i=>$("subsLang"+i).value=(sb.langs||[])[i-1]||"");$("subsPer").value=String(sb.per||4);document.querySelectorAll("[id^=subsKey_]").forEach(x=>x.value=(sb.keys||{})[x.id.slice(8)]||"");showSubs();}
   document.querySelectorAll("#mgs input").forEach(c=>c.checked=s.microgenres.includes(c.value));
   $("custom").innerHTML="";(s.custom||[]).forEach(customRow);
   if(state.historyConnected)warm();
@@ -345,14 +378,18 @@ async function load(quiet){
 $("save").onclick=async()=>{
   const regs=[...document.querySelectorAll("#regionsGrid input:checked")].map(c=>c.value);const home=$("homeRegion").value;
   const s={regions:[home,...regs.filter(r=>r!==home)].filter(Boolean),hideIgnored:$("hideIgnored").checked,autoUpdate:$("autoUpdate").checked,plainNames:$("plainNames").checked,hideWatched:$("hideWatched").checked,shelveButton:$("shelveButton").checked,mgLinks:$("mgLinks").checked,serviceRows:$("serviceRows").checked,serviceHome:$("serviceHome").checked,displayName:$("displayName").value,
+    subs:{on:$("subsOn").checked,langs:[1,2,3].map(i=>$("subsLang"+i).value).filter(Boolean),per:+$("subsPer").value,keys:Object.fromEntries([...document.querySelectorAll("[id^=subsKey_]")].map(x=>[x.id.slice(8),x.value.trim()]))},
     rows:Object.fromEntries([...document.querySelectorAll("[data-row]")].map(c=>[c.dataset.row,c.checked])),
     providers:[...chosenProv.values()],
     microgenres:[...document.querySelectorAll("#mgs input:checked")].map(c=>c.value),
     custom:[...document.querySelectorAll("#custom .row")].map(d=>({id:d.dataset.id,name:d.querySelector('[data-f=name]').value,query:d.querySelector('[data-f=query]').value,type:d.querySelector('[data-f=type]').value}))};
-  const j=await api("settings",s);toast(j.settings?"Saved. Click “Update Mycelium in Stremio” to see the changes in Stremio":"Couldn't save")};
+  if(s.subs.on&&!s.subs.langs.length){toast("Choose a language for Mycelium Subtitles, or untick it");return}
+  const j=await api("settings",s);if(j.settings)addonLinks();toast(j.settings?"Saved. Click “Update Mycelium in Stremio” to see the changes in Stremio":"Couldn't save")};
 $("wipe").onclick=async()=>{if(!confirm("Delete all your Mycelium lists, shelves and settings? Your Stremio account is not touched."))return;
   await api("delete",{});try{localStorage.removeItem("mycelium_token")}catch{};location.href="/configure"};
 $("signout").onclick=()=>{try{localStorage.removeItem("mycelium_token")}catch{};location.href="/configure"};
+function showSubs(){$("subsMore").classList.toggle("hidden",!$("subsOn").checked)}
+$("subsOn").onchange=showSubs;
 if(token)load();
 `;
   return page("Mycelium for Stremio", body, script);

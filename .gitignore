@@ -41,3 +41,8 @@ worker/.dev.vars
 
 # which catalogues.sql was last loaded into the database
 worker/.catalogues-loaded
+
+# Claude session files and handoffs: never publish
+.claude/
+HANDOFF*.md
+.venv-sep/

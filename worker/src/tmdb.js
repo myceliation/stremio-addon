@@ -104,7 +104,7 @@ export async function pagedCatalog(env, type, path, params, skip, opts = {}) {
     const c = await cacheGet(`${ck}:${skip}`).catch(() => null);
     if (c) start = c;
   }
-  const out = [], ids = new Set(opts.alsoSkip || []);
+  const out = [], ids = new Set([...(opts.alsoSkip || []), ...(start.had || [])]);   // had: shown on earlier pages (TMDB repeats titles across pages when it sorts by popularity)
   let seen = start.seen, page = start.page, idx = start.idx, done = false;
   for (; page <= MAX_PAGES && out.length < PAGE; page++, idx = 0) {
     let mp;
@@ -124,7 +124,7 @@ export async function pagedCatalog(env, type, path, params, skip, opts = {}) {
   if (out.length && !done) {
     // next request will ask for skip + out.length; remember where that starts
     if (idx >= PAGE_SIZE_HINT) { page++; idx = 0; }
-    await cachePut(`${ck}:${skip + out.length}`, { page, idx, seen }, 6 * 3600);
+    await cachePut(`${ck}:${skip + out.length}`, { page, idx, seen, had: [...(start.had || []), ...out.map(x => x.id)].slice(-600) }, 6 * 3600);
   }
   return out;
 }

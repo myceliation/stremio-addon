@@ -4,7 +4,7 @@ const log = (...a) => console.log(...a);
 const { token: T } = await j("/api/new", {}); log("token", T && T.length);
 log("lists create", await j(`/${T}/api/lists`, { name: "Swamp cinema" }));
 const lists = await j(`/${T}/api/lists`); const L = "l:" + lists[0].lid;
-const { extractCandidates } = await import("./src/extract.js");
+const { extractCandidates } = await import("../src/extract.js");
 const text = `1. The Thing\n1982\n2. Alien\n1979\nPoster for Suspiria (1977)\nTenebrae (1982 film)\nThe Beyond\t1981\tLucio Fulci\nhttps://letterboxd.com/film/possession/\ntt0084787\nSouthern Comfort (1981)\nZzyzx Qwvbnm (1999)`;
 let s = await j(`/${T}/api/import/start`, { target: L, rows: extractCandidates(text), source: "paste" }); log("start", s);
 let p; do { p = await j(`/${T}/api/import/${s.job}/step`, {}); log("step", JSON.stringify(p)); } while (p.phase === "resolve" || p.phase === "collect");

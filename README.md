@@ -1,12 +1,24 @@
 # Stremio Add-on Suite
 
+This repository holds two things:
+
+- **Mycelium**, a hosted Stremio add-on that needs no download. Set it up at
+  **https://mycelium.myceliation.workers.dev/configure**. It has about 3,300 microgenres sorted
+  into families, authors, holidays, adaptations, streaming services, and your own lists. The code
+  is in [`worker/`](worker/).
+- **The self-hosted suite**, described below, which runs on your own computer.
+
+**Mycelium Subtitles** is a separate, optional add-on. It is off until you turn it on in Mycelium's
+settings ([details](worker/README.md#mycelium-subtitles-optional-separate-add-on)).
+
+## The self-hosted suite
+
 A self-hosted [Stremio](https://www.stremio.com/) add-on + companion web app for
-running your **own** film/series library as native Stremio catalogs — with
+running your **own** film/series library as native Stremio catalogs, with
 per-profile catalogs, TMDB metadata, Letterboxd/IMDb import, ratings, torrent
 stream resolution, and optional qBittorrent hand-off.
 
-Everything runs locally on your machine. There is **no hosted instance** — you
-run your own (that's the point).
+This part runs locally on your machine. It has no hosted copy: you run your own.
 
 > **Legal note.** The stream resolver queries public torrent indexers. What you
 > download and stream is your responsibility and subject to the law where you
@@ -14,7 +26,7 @@ run your own (that's the point).
 > Run it as a personal, self-hosted tool.
 
 
-> **Optional: Mycelium, the hosted version**
+> **More about Mycelium, the hosted version**
 > - [`worker/`](worker/): **Mycelium** and **Watch History**, two hosted Stremio add-ons (Cloudflare Workers + D1,
 >   free tier, no sign-in) with everything this suite does except torrent streams: Library, Watched, shelves,
 >   named lists, the list importer, ratings, combinable sort/filter dropdowns, streaming-service and discovery rows.
@@ -29,19 +41,19 @@ run your own (that's the point).
 
 ## What's in the box
 
-- **Add-on server** (FastAPI, port `7000`) — serves per-profile Stremio
+- **Add-on server** (FastAPI, port `7000`): serves per-profile Stremio
   manifests, catalogs, metadata, and streams.
-- **Companion web app** (Flask, port `7001`) — manage your library, import
+- **Companion web app** (Flask, port `7001`): manage your library, import
   lists, set ratings, configure profiles, sync to Stremio.
-- **Browser extension** — send a film to your library from any web page.
-- **SQLite** storage — no external database to set up.
+- **Browser extension**: send a film to your library from any web page.
+- **SQLite** storage, with no external database to set up.
 
 ### Features
 
 - **Multi-profile** via unique add-on URLs (`/<uuid>/manifest.json`).
 - **Custom catalogs**: Watchlist, Watch History, My Ratings, plus
   Search-by-Director and Search-by-Actor.
-- **TMDB** posters/metadata (optional — works in stub mode without a key).
+- **TMDB** posters/metadata (optional: works in stub mode without a key).
 - **Imports**: Letterboxd CSV, IMDb CSV, paste-a-list, and URL scraping.
 - **Torrent stream resolution** from public indexers, with optional
   **qBittorrent** Web-UI hand-off.
@@ -113,11 +125,40 @@ to your machine's IP (e.g. `http://192.168.1.50:7000`).
 
 All settings live in `config.py` and can be overridden by environment variables
 (or `.env`). See `.env.example` for the full list. Nothing sensitive is
-committed — `.env`, your library data, and the runtime database are gitignored.
+committed: `.env`, your library data, and the runtime database are gitignored.
 
 ## Screenshots
 
 _Coming soon._ (See `docs/screenshots/`.)
+
+## Subtitles that match the dub (optional tool)
+
+This is a separate tool with its own install. Nothing else here needs it.
+
+Most subtitle files in a language are translated from the original script, separately from that
+language's dub, so they say the same thing in other words. `tools/dubtitles.py` writes subtitles
+from the dubbed audio itself, so the words match what you hear. It runs on your own PC, and the
+film never leaves it.
+
+1. In the Mycelium window, choose **🎙 Subtitles from the dub…**, pick the film file (it must
+   have the dubbed audio track) and the language.
+2. Whisper (free speech recognition, through `faster-whisper`) writes down what is said, with
+   the time of every word. Lines are split at pauses and kept to two lines of about 42
+   characters.
+3. Parts in another language, such as songs left in English, are filled from the film's own
+   text subtitle in that language, retimed to the film with Mycelium's sync engine. Picture
+   subtitles (most Blu-rays) can't be used for this.
+4. DeepSeek fixes misheard names and spelling. A line it changes by more than a few words is
+   kept as heard.
+
+The result goes to `data/dubtitles/`. Drag the `.srt` onto Stremio's player. A 100-minute film
+takes very roughly half an hour to an hour on a GTX 1650-class graphics card.
+
+```
+python -m venv .venv
+.venv\Scripts\python -m pip install faster-whisper onnxruntime nvidia-cublas-cu12 nvidia-cudnn-cu12==9.*
+.venv\Scripts\python tools/dubtitles.py "film.mkv" --lang fr --names "Wonka,Charlie,Oompa Loompa"
+```
 
 ## Troubleshooting
 
@@ -126,4 +167,4 @@ See [`commands.txt`](commands.txt) for a full command/diagnostics reference
 
 ## License
 
-[Viral Public License (VPL)](https://viralpubliclicense.org/) — copyleft, “all rights reversed.” See [`LICENSE`](LICENSE).
+[Viral Public License (VPL)](https://viralpubliclicense.org/): copyleft, “all rights reversed.” See [`LICENSE`](LICENSE).

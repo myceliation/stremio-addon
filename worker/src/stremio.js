@@ -35,7 +35,7 @@ export async function reorderAddons(authKey, where, ids, fresh = {}, { onlyIfIns
   const mineId = id => ids.includes(id) || (id || "").startsWith(ids[0] + ".");
   const idOf = a => (a.manifest || {}).id;
   const current = (await addonCollectionGet(authKey)).addons || [];
-  if (onlyIfInstalled && !current.some(a => mineId(idOf(a)))) return { ok: false, skipped: "not installed" };   // they removed it: leave it out
+  if (onlyIfInstalled && !current.some(a => mineId(idOf(a)) && idOf(a) !== ids[0] + ".subtitles")) return { ok: false, skipped: "not installed" };   // they removed it: leave it out
   const rest = current.filter(a => !mineId(idOf(a)));
   // ours, in the order given: refreshed manifests, new packs added, packs no longer needed dropped
   const mine = Object.entries(fresh).filter(([, m]) => m && m.id).map(([url, m]) => {

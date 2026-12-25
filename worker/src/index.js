@@ -1,5 +1,5 @@
 import { json, html, CORS, parseExtra, cacheGet, cachePut, ALS, countingDB, used, spend, room } from "./util.js";
-import { buildManifest, historyManifest, publicManifest, RATING_FILTERS, listFilters, ADDON_ID, HISTORY_ID, servicePacks, packManifest, VERSION, allServicesManifest, microgenresManifest, sidesManifest, mgPartPath, mgPartCount, libraryManifest, libPartCount, LIB_ALL, fromPhones, sideShown } from "./manifest.js";
+import { buildManifest, historyManifest, publicManifest, subsManifest, subsOn, RATING_FILTERS, listFilters, ADDON_ID, HISTORY_ID, servicePacks, packManifest, VERSION, allServicesManifest, microgenresManifest, sidesManifest, mgPartPath, mgPartCount, libraryManifest, libPartCount, LIB_ALL, fromPhones, sideShown } from "./manifest.js";
 import { sidesSpec, SIDE_ALL } from "./sides.js";
 import { BUILD } from "./build.js";
 import { CAT_ROWS } from "./catrows.js";
@@ -16,6 +16,7 @@ import { configurePage, importPage, actPage, sharePage, historySetupPage, markPa
 import { PROVIDERS, REGIONS, normalizeProviders, MOVIE_GENRES, TV_GENRES } from "./providers.js";
 import { MICROGENRES, MG_BY_ID, matchMicrogenres, mgString, mgCurrent, familyOf, FAMILIES, mgByName } from "./microgenres.js";
 import UI_PLUGIN from "./uiplugin.js";
+import { subtitlesRoute, retimeRoute, cleanSubs, maskSubs } from "./subtitles.js";
 
 export default {
   // hourly (wrangler.toml [triggers]): even hours keep the festival and award rows current; odd hours put a new version
@@ -75,6 +76,8 @@ async function route(req, env, ctx, url, origin, p) {
   }
 
   if (p[0] === "u" && p[1]) return share(env, origin, p);
+  // a retimed subtitle file: the link holds the source file and the new timing, no user data
+  if (p[0] === "s") return retimeRoute(req, url, ctx);
 
   // Live from TMDB (JustWatch data): every region, and which services exist where
   if (p[0] === "api" && p[1] === "regions") {
@@ -112,6 +115,19 @@ async function route(req, env, ctx, url, origin, p) {
       user.settings.origin = origin; user.settings.servedBuild = BUILD; await S.saveSettings(env, user).catch(() => {});
     }
     return json(tvSafe(user, buildManifest(user, origin, await S.getLists(env, user.uid))), 200, { "cache-control": "max-age=60" });
+  }
+  // Mycelium Subtitles, the optional add-on: /{token}/subs/manifest.json, /{token}/subs/subtitles/…
+  if (p[1] === "subs") {
+    if (p[2] === "manifest.json") return json(subsManifest(origin), 200, { "cache-control": "max-age=60" });
+    if (p[2] === "configure") return Response.redirect(`${origin}/${T}/configure#subtitles`, 302);
+    if (p[2] !== "subtitles") return json({ error: "not found" }, 404);
+    p.splice(1, 1);
+  }
+  // synced subtitles (src/subtitles.js): …/subtitles/{type}/{id}[/{videoHash=…&filename=…}].json
+  // (also answered without /subs for accounts still holding a 0.13 or 0.14.0 copy of the main add-on)
+  if (p[1] === "subtitles") {
+    const id = (p[3] || "").replace(/\.json$/, ""), extra = (p[4] || "").replace(/\.json$/, "");
+    return subtitlesRoute(env, ctx, origin, user.settings, p[2], id, p[3] && p[3].endsWith(".json") ? "" : extra);
   }
 
   // the extra service add-ons: /{token}/services/{n}/… and /{token}/allservices/{movie|series}/…
@@ -195,8 +211,8 @@ async function route(req, env, ctx, url, origin, p) {
       const manifestUrl = encodeURIComponent(`${origin}/${T}/manifest.json`);
       // phones and TVs don't show link groups other than Stremio's own, so the microgenres also go in the description,
       // first (TV pages only show its opening lines)
-      if (ms.length) meta.description = `🍄 ${ms.slice(0, 8).map(m => m.tag.replace(/:.*$/, "")).join(" · ")}\n\n${meta.description || ""}`.trim();
-      meta.links = [...(meta.links || []), ...ms.slice(0, 14).map(m => ({ name: m.tag.replace(/:.*$/, ""), category: "Microgenres",
+      if (ms.length) meta.description = `🍄 ${mgLabels(ms).slice(0, 8).join(" · ")}\n\n${meta.description || ""}`.trim();
+      meta.links = [...(meta.links || []), ...ms.slice(0, 14).map((m, i) => ({ name: mgLabels(ms)[i], category: "Microgenres",
         url: sideShown(m) ? `stremio:///discover/${encodeURIComponent(`${origin}/${T}/sides/${m.type}/manifest.json`)}/${m.type}/war.${m.side}?genre=${encodeURIComponent(SIDE_ALL)}`
           : `stremio:///discover/${encodeURIComponent(`${origin}/${T}/${mgPartPath(m.type, familyOf(m))}/${m.type}/manifest.json`)}/${m.type}/mgf.${familyOf(m)}?genre=${encodeURIComponent(m.name)}` }))];
     } catch { /* the page without microgenres */ }
@@ -271,13 +287,16 @@ async function api(req, env, ctx, url, origin, user, p) {
   if (p[0] === "settings") {
     if (req.method === "POST") {
       const keep = ["mgTop", "mgAll", "histV", "batches", "origin", "servedBuild", "autoBuild", "homeServices", "homeServicesFor"];
-      user.settings = { ...sanitizeSettings(b), ...Object.fromEntries(keep.map(k => [k, user.settings[k]])) };
+      const hadSubs = subsOn(user);
+      user.settings = { ...sanitizeSettings(b, user.settings), ...Object.fromEntries(keep.map(k => [k, user.settings[k]])) };
+      // the subtitles add-on was turned on or off: accounts kept up to date get it (or lose it) at the next hourly run
+      if (hadSubs !== subsOn(user)) user.settings.autoBuild = "";
       await S.saveSettings(env, user);
       await ensureHomeServices(env, user).catch(() => {});
     }
     return json({
-      settings: user.settings, share: `${origin}/u/${user.share}`,
-      install: `${origin}/${T}/manifest.json`, installWatched: `${origin}/${T}/watched/manifest.json`,
+      settings: { ...user.settings, subs: maskSubs(user.settings.subs) }, share: `${origin}/u/${user.share}`,
+      install: `${origin}/${T}/manifest.json`, installWatched: `${origin}/${T}/watched/manifest.json`, installSubs: `${origin}/${T}/subs/manifest.json`,
       historyConnected: !!user.auth_enc, counts: await S.listCounts(env, user.uid), lists: await S.getLists(env, user.uid),
     });
   }
@@ -350,7 +369,8 @@ async function api(req, env, ctx, url, origin, user, p) {
       `${origin}/${T}/allservices/movie/manifest.json`, `${origin}/${T}/allservices/series/manifest.json`,   // ✎ your genres, 📺 services and channels
       ...["movie", "series"].flatMap(t => Array.from({ length: mgPartCount(t) }, (_, i) => `${origin}/${T}/microgenres${i ? i + 1 : ""}/${t}/manifest.json`)),
       `${origin}/${T}/sides/movie/manifest.json`, `${origin}/${T}/sides/series/manifest.json`,
-      ...packs.map((_, i) => `${origin}/${T}/services/${i + 1}/manifest.json`)]);
+      ...packs.map((_, i) => `${origin}/${T}/services/${i + 1}/manifest.json`),
+      ...(subsOn(user) ? [`${origin}/${T}/subs/manifest.json`] : [])]);
   }
   if (p[0] === "mg-stats" && req.method === "POST") return json({ ok: true, microgenres: await S.microgenreStats(env, user) });
 
@@ -382,7 +402,10 @@ async function api(req, env, ctx, url, origin, user, p) {
     if (!from || from.uid === user.uid) return json({ ok: false, error: "No Mycelium user has that share link." });
     const KEEP = ["origin", "servedBuild", "autoBuild", "displayName", "mgTop", "mgAll", "histV", "batches", "homeServicesFor"];
     const mine = Object.fromEntries(KEEP.filter(k => k in user.settings).map(k => [k, user.settings[k]]));
+    const mySubs = user.settings.subs;
     user.settings = { ...structuredClone(from.settings), ...mine };
+    // the subtitles add-on is each person's own choice: neither their switch, languages nor keys are copied
+    if (mySubs) user.settings.subs = mySubs; else delete user.settings.subs;
     await S.saveSettings(env, user);
     return json({ ok: true });
   }
@@ -468,7 +491,7 @@ async function api(req, env, ctx, url, origin, user, p) {
   return json({ error: "not found" }, 404);
 }
 
-function sanitizeSettings(s) {
+function sanitizeSettings(s, old = {}) {
   const out = S.mergeSettings(s);
   out.regions = [...new Set((s.regions || [s.region || "US"]).filter(r => /^[A-Z]{2}$/.test(r)))].slice(0, 200);
   if (!out.regions.length) out.regions = ["US"];
@@ -484,6 +507,7 @@ function sanitizeSettings(s) {
   for (const k of ["hideIgnored", "hideWatched", "shelveButton"]) out[k] = !!s[k];
   out.autoUpdate = s.autoUpdate !== false;
   out.plainNames = !!s.plainNames;
+  out.subs = cleanSubs(s.subs, old.subs);
   return out;
 }
 
@@ -776,6 +800,17 @@ async function cinemetaMeta(type, id) {
   return meta;
 }
 
+// what a title page calls each row: the part before the colon ("Christmas"), or the whole name when that is taken or says too little
+function mgLabels(ms) {
+  const seen = new Set();
+  return ms.map(m => {
+    let l = m.tag.replace(/:.*$/, "");
+    if (l === "Authors" || seen.has(l)) l = m.tag;
+    seen.add(l);
+    return l;
+  });
+}
+
 /** A title's microgenres, worked out once (TMDB keywords + genres) and kept with the title. */
 async function microgenresOf(env, type, id, meta = null) {
   let mg = await S.titleMg(env, id);
@@ -806,6 +841,7 @@ async function freshAddons(env, user, origin) {
   for (const t of ["movie", "series"]) for (let i = 1; i <= mgPartCount(t); i++) fresh[`${origin}/${T}/microgenres${i > 1 ? i : ""}/${t}/manifest.json`] = microgenresManifest(user, origin, t, i);
   for (const t of ["movie", "series"]) fresh[`${origin}/${T}/sides/${t}/manifest.json`] = sidesManifest(user, origin, t);
   servicePacks(user, origin, lists).forEach((_, i) => { fresh[`${origin}/${T}/services/${i + 1}/manifest.json`] = packManifest(user, origin, lists, i + 1); });
+  if (subsOn(user)) fresh[`${origin}/${T}/subs/manifest.json`] = subsManifest(origin);
   for (const k of Object.keys(fresh)) fresh[k] = tvSafe(user, fresh[k]);
   return fresh;
 }

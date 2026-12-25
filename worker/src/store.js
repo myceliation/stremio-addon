@@ -49,6 +49,7 @@ export const DEFAULT_SETTINGS = {
   hideIgnored: true,
   hideWatched: true,          // keep watched titles out of discovery rows and the Library row
   shelveButton: true,
+  subs: { on: false, langs: [], per: 4 },   // the separate Mycelium Subtitles add-on: off until you turn it on
   mgLinks: true,
   plainNames: false,          // true: row names without emoji, for Samsung and LG TV apps
   autoUpdate: true,           // with Stremio connected: new versions of Mycelium's add-ons are put in your account by themselves
