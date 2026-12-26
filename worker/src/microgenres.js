@@ -13,6 +13,7 @@ import { CURATED6, ADD_ITEMS6, FUTURES_MORE2 } from "./curated6.js";
 import { CURATED7, ADD_ITEMS7 } from "./curated7.js";
 import { CURATED8, ADD_ITEMS8 } from "./curated8.js";
 import { CURATED9, AUTHORS, ADD_ITEMS9 } from "./curated9.js";
+import { CURATED10 } from "./curated10.js";
 import { MG_ITEMS } from "./mgitems.js";
 import { FUTURES } from "./futures.js";
 import { FUTURES_MORE } from "./futuresmore.js";
@@ -631,7 +632,7 @@ export const MICROGENRES = [{"id":"folk-horror","name":"Folk horror: rituals, fi
 }
 
 // futures: one list (futures.js) with the year each title is set in, split by today's date when asked
-const nf = n => n >= 10000 ? n.toLocaleString("en-US") : String(n);
+const nf = n => n >= 10000 ? String(n).replace(/\B(?=(\d{3})+$)/g, ",") : String(n);
 for (const [t, sfx] of [["movie", ""], ["series", " (series)"]]) {
   const have = new Set(FUTURES[t].map(x => x[0]));
   const more = [...(FUTURES_MORE[t] || []), ...(FUTURES_MORE2[t] || [])].filter(x => !have.has(x[0]) && have.add(x[0]));
@@ -682,6 +683,7 @@ for (const [war, sides] of Object.entries(SIDE_PICKS)) {
 // Studios, TV channels, collections & canons, famous people's favourites, India, Anime, and new rows in
 // Animation, Docs, Music & Everything else (families2.js): hand-picked titles first, then TMDB's matches
 const TODAY_ = "today";
+const NAMED = new Set(MICROGENRES.map(x => x.type + "|" + x.name));
 for (const r of FAM2_MG) {
   const items = r.items.map(([id, name, year]) => ({ id, name, year }));
   if (r.family === "data") continue;            // lists other rows draw on (e.g. historic box-office bombs for Eras)
@@ -695,9 +697,10 @@ for (const r of FAM2_MG) {
   if ((fam === "studios" || fam === "channels") && r.params && (!r.params.sort_by || r.params.sort_by === "popularity.desc")) r.params = { ...r.params, sort_by: "vote_count.desc" };
   const params = Object.keys(r.params || {}).length ? { sort_by: "popularity.desc", ...r.params,
     ...(/^other-(awards|collections)/.test(r.id) ? { [r.type === "series" ? "first_air_date.lte" : "primary_release_date.lte"]: TODAY_ } : {}) } : null;
-  const clash = MICROGENRES.some(x => x.type === r.type && x.name === r.name);
+  const clash = NAMED.has(r.type + "|" + r.name);
   MICROGENRES.push({ id: r.id, name: clash ? `${r.name} (${fam === "channels" ? "channel" : fam === "studios" ? "studio" : fam})` : r.name, type: r.type, family: fam, ...(params ? { params } : {}),
     ...(r.id.startsWith("other-") ? { catchall: true } : {}), ...(r.allof ? { allof: true } : {}), ...(items.length ? { items } : {}) });
+  NAMED.add(r.type + "|" + MICROGENRES[MICROGENRES.length - 1].name);
 }
 MICROGENRES.push(
   { id: "other-india", name: "Everything else (India & South Asia)", type: "movie", family: "india", catchall: true,
@@ -821,11 +824,18 @@ function MG_ID(id) { return MG_BY_ID[id]; }
 // Mirrors the TMDB /discover rules each microgenre uses: "," = all of, "|" = any of.
 const groups = v => String(v).split(",").map(g => g.split("|").map(x => x.trim()).filter(Boolean));
 const allOf = (v, have) => groups(v).every(g => g.some(x => have.has(isNaN(+x) ? x : +x)));
+// which rows a title was hand-picked for, worked out once (futures rows change with the year, so they are looked at each time)
+let PICKED = null;
+function pickedFor(id) {
+  if (!PICKED) { PICKED = new Map(); for (const m of MICROGENRES) if (m.items && !m.future) for (const x of m.items) { const s = PICKED.get(x.id); if (s) s.add(m); else PICKED.set(x.id, new Set([m])); } }
+  return PICKED.get(id);
+}
 export function matchMicrogenres(type, info) {
+  const picked = pickedFor(info.imdb);
   const out = [];
   for (const m of MICROGENRES) {
-    if (m.type !== type || m.allof || (m.family === "normal" && !(m.params || {}).with_keywords)) continue;   // plain genres are for browsing, not title pages; topics (spies, dragons, weddings) count
-    if (m.items && (m.future ? futureItems(m) : m.items).some(x => x.id === info.imdb)) { out.push(m); continue; }
+    if (m.type !== type || m.allof || m.browse || (m.family === "normal" && !(m.params || {}).with_keywords)) continue;   // plain genres are for browsing, not title pages; topics (spies, dragons, weddings) count
+    if (m.items && (m.future ? futureItems(m).some(x => x.id === info.imdb) : picked && picked.has(m))) { out.push(m); continue; }
     if (!m.params) continue;
     const p = m.params;
     if (!p.with_keywords && !p.with_genres && !p.with_original_language && !p.with_origin_country) continue;
@@ -873,7 +883,8 @@ export const FAMILIES = [
   ["comedy", "Comedy & satire"], ["romance", "Love & relationships"], ["mood", "Moods, endings & form"], ["vibes", "Vibes & types"],
   ["cult", "Cult, camp & exploitation"], ["extreme", "Transgressive & extreme"], ["apocalypse", "Apocalypse & collapse"],
   // where it's from, who it's about, and what kind of thing it is
-  ["world", "World cinema"], ["pubtv", "Public TV worldwide"], ["china", "China, HK & Taiwan"], ["india", "India & South Asia"], ["prejudice", "Racism & propaganda"],
+  ["world", "World cinema"], ["pubtv", "Public TV worldwide"], ["docsworld", "Docs & nature by country"],
+  ["india", "India & South Asia"], ["bengal", "Bengal & Bangladesh"], ["indialang", "Indian languages & neighbours"], ["china", "China"], ["hktw", "Hong Kong & Taiwan"], ["prejudice", "Racism & propaganda"],
   ["places", "Places & settings"], ["animation", "Animation"], ["anime", "Anime"], ["docs", "Documentaries"], ["shorts", "Shorts (and longs)"], ["versions", "Versions, cuts & remakes"],
   // subjects, then everything else
   ["nature", "Nature & creatures"], ["arts", "Music, art & showbiz"], ["craft", "Filmmaking craft"], ["taught", "Taught in class"], ["sports", "Sports & games"], ["growing", "Family & growing up"], ["news", "News & current affairs"], ["holidays", "Holidays & seasons"],
@@ -881,12 +892,13 @@ export const FAMILIES = [
   // wars last, next to ⚔ Wars from every side
   ["war", "War, history & westerns"],
 ];
-// the families come in five lumps; each lump is its own add-on in Stremio (so Discover's list keeps them together),
+// the families come in six lumps; each lump is its own add-on in Stremio (so Discover's list keeps them together),
 // in this order: the basics, genres, where it's from, subjects and everything else, then war
 export const FAMILY_GROUPS = [
   ["The basics & the canon", ["normal", "collections", "awards", "favourites", "studios", "eras", "firsts", "razzies", "authors", "authors2", "adapted"]],
   ["Genres & moods", ["horror", "scifi", "futures", "apocalypse", "crime", "comedy", "romance", "mood", "vibes", "cult", "extreme"]],
-  ["Where it's from & what it is", ["world", "pubtv", "china", "india", "prejudice", "places", "animation", "anime", "docs", "shorts", "versions"]],
+  ["Where it's from & what it is", ["world", "pubtv", "docsworld", "docs", "prejudice", "places", "animation", "anime", "shorts", "versions"]],
+  ["South Asia & the Chinese-speaking world", ["india", "bengal", "indialang", "china", "hktw"]],
   ["Subjects & everything else", ["nature", "arts", "craft", "taught", "sports", "growing", "news", "holidays", "life"]],
   ["War, history & westerns", ["war"]],
 ];
@@ -1008,7 +1020,7 @@ function authorRows() {
 // new rows (newrows.js) and the Apocalypse family: the old end-of-the-world rows move in with them
 // (the first socionics rows and the kids-plus-adults science row were replaced by finer ones; their old ids point at those)
 const REPLACED = { "doc-kidscience": "doc-edu-kids", ...Object.fromEntries(["ile", "sei", "ese", "lii", "eie", "lsi", "sle", "iei", "see", "ili", "lie", "esi", "lse", "eii", "iee", "sli"].map(t => [`vb-soc-${t}`, `ty-${t}`])) };
-for (const r of [...NEW_ROWS, ...NEW_ROWS3, ...CURATED, ...CURATED2, ...CURATED3, ...CURATED4, ...CURATED5, ...CURATED6, ...CURATED7, ...CURATED8, ...CURATED9, ...authorRows()].filter(r => r.id !== "ar-youtubers-made" && !REPLACED[r.id])) {   // films made by YouTubers come as hits and misses
+for (const r of [...NEW_ROWS, ...NEW_ROWS3, ...CURATED, ...CURATED2, ...CURATED3, ...CURATED4, ...CURATED5, ...CURATED6, ...CURATED7, ...CURATED8, ...CURATED9, ...CURATED10, ...authorRows()].filter(r => r.id !== "ar-youtubers-made" && !REPLACED[r.id])) {   // films made by YouTubers come as hits and misses
   if (MG_BY_ID[r.id]) continue;
   const m = { ...r, ...(r.items ? { items: r.items.map(x => ({ ...x })) } : {}) };
   MICROGENRES.push(m); MG_BY_ID[m.id] = m;
@@ -1148,6 +1160,8 @@ for (const [id, name, type, params] of [
     ["farming-series", "tv-nat-farm"], ["wilderness-survival-series", "nat-survival"], ["movies-about-movies-series", "hollywood-on-hollywood-series"], ["era-firsts-series", "fi-tv"],
     ["novels-lit-series", "normal-tv-based-on-a-book"], ["tv-80s", "era-tv-1980s"], ["rom-telenovela", "wo-telenovelas"], ["wo-webtoon", "ad-webtoon-series"], ["pl-universities-series", "college-series"],
     ["ani-adult-strange", "adult-animation"], ["ro-valentine", "hol-valentine"], ["pl-summer-camps-series", "hol-camp-series"], ["ad-bible", "bible-films"], ["hol-winter-series", "snowbound-series"]];
+  const idsOf = new Map();                       // every id that points at a row
+  for (const id of Object.keys(MG_BY_ID)) { const l = idsOf.get(MG_BY_ID[id]); if (l) l.push(id); else idsOf.set(MG_BY_ID[id], [id]); }
   for (const [drop, keep] of SAME) {
     const d = MG_BY_ID[drop], k = MG_BY_ID[keep];
     if (!d || !k || d === k || d.type !== k.type) continue;
@@ -1159,7 +1173,7 @@ for (const [id, name, type, params] of [
     const dk = String((d.params || {}).with_keywords || ""), kk = String((k.params || {}).with_keywords || "");
     if (dk && kk && dk.split("|").every(x => kk.split("|").includes(x))) for (const f of ["with_genres", "without_genres"]) if (!d.params[f]) { k.params = { ...k.params }; delete k.params[f]; }
     MICROGENRES.splice(MICROGENRES.indexOf(d), 1);
-    for (const id of Object.keys(MG_BY_ID)) if (MG_BY_ID[id] === d) MG_BY_ID[id] = k;       // and ids that already pointed at the dropped row
+    for (const id of idsOf.get(d) || []) { MG_BY_ID[id] = k; idsOf.get(k).push(id); }       // and ids that already pointed at the dropped row
   }
   // names for the rows that now hold both, and rows that also belong in the two new families
   const NAME = { dystopias: "Dystopias", "dystopias-series": "Dystopias", heists: "Heists", vampires: "Vampires", "vampires-series": "Vampires", "serial-killers": "Serial killers", "serial-killers-series": "Serial killers", prison: "Prison",
@@ -1211,7 +1225,7 @@ export const MG_COUNT = () => ({ all: MICROGENRES.filter(m => !m.allof).length, 
 // (families are worked out from the long names first, so shortening never moves a row)
 export const NAME_MAX = 44;
 const FAM_SHORT = { normal: "Normal genres", collections: "Collections", awards: "Awards", favourites: "Favourites", eras: "Eras",
-  world: "World cinema", china: "China, HK & Taiwan", india: "India & South Asia", prejudice: "Racism & prejudice", war: "War & history",
+  world: "World cinema", docsworld: "Docs by country", bengal: "Bengal", indialang: "Indian languages", hktw: "Hong Kong & Taiwan", china: "China, HK & Taiwan", india: "India & South Asia", prejudice: "Racism & prejudice", war: "War & history",
   places: "Places", animation: "Animation", anime: "Anime", docs: "Documentaries", studios: "Studios", channels: "Channels",
   horror: "Horror", scifi: "Sci-fi & fantasy", futures: "Futures", crime: "Crime & thrillers", comedy: "Comedy", romance: "Love",
   mood: "Moods & form", cult: "Cult & camp", extreme: "Extreme", razzies: "The worst", nature: "Nature", arts: "Music & art",

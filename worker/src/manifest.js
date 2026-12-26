@@ -7,7 +7,7 @@ import { COUNTRY_NAMES, TMDB_SORTS, WIDE_COUNTRIES } from "./catalogs.js";
 import { warsFor, topicsFor, MADE_IN, SIDE_ALL, SIDE_OTHER, KINDS } from "./sides.js";
 
 export const ADDON_ID = "community.myceliation.mycelium";
-export const VERSION = "0.16.2";
+export const VERSION = "0.17.0";
 
 const skip = { name: "skip" };
 // Phones and TVs: Stremio's Android, iOS and TV apps show only the dropdown called "genre". So in the add-ons

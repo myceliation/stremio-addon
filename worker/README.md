@@ -52,7 +52,7 @@ Mycelium is everything the offline Stremio suite did, now as a hosted Stremio ad
   install time and lists add-ons in install order. A button on the settings page refreshes
   Mycelium and Watch History in your account and can move them to the top, on every device.
 - **Discovery rows:** Popular this week, Only in cinemas,
-  New on digital, Hidden gems, about 3,300 microgenres (60 of them drawn from the author's own 17,000-title library: claymation, video nasties, canuxploitation, jidaigeki, tokusatsu, pre-Code, psychotronic…), your own described genres, a genre mixer in
+  New on digital, Hidden gems, about 4,600 microgenres (60 of them drawn from the author's own 17,000-title library: claymation, video nasties, canuxploitation, jidaigeki, tokusatsu, pre-Code, psychotronic…), your own described genres, a genre mixer in
   search, and Films by director / with actor.
 - **Optional Stremio connection:** a Watch history row, auto-merging finished titles into
   Watched, and copying any list into Stremio's own Library (Watched ones arrive marked
@@ -241,8 +241,13 @@ Tests: `node test/diary.mjs`, `node test/guide.mjs`, `node test/autoupdate.mjs` 
 `node test/subs.mjs` (subtitles) run offline, `node test/subslive.mjs fra` (real titles,
 no server needed), `node test/smoke.mjs` and `node test/subsdev.mjs` (both need `wrangler dev`).
 
+- **By country and language:** *Bengal & Bangladesh*, *Indian languages & neighbours* and *Hong Kong & Taiwan*
+  each have their own dropdown, for films and for series. *Docs & nature by country* lists documentaries by the
+  country that made them, and nature films by the place they show. *Public TV worldwide* has the documentaries,
+  nature shows and children's shows of about 60 public broadcasters.
+
 Microgenres live in `src/microgenres.js` (TMDB discover params; keyword ids were resolved
-against TMDB and every entry returns at least 18 titles).
+against TMDB; a row with fewer than five titles that Stremio can open is left out).
 
 Film data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
 Not affiliated with Stremio.
