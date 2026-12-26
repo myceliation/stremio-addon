@@ -1,2 +1,2 @@
 // made by scripts/stamp.mjs on deploy
-export const BUILD = "7567f8801e92";
+export const BUILD = "1e576899c9ee";

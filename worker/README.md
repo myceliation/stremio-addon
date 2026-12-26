@@ -101,7 +101,9 @@ to remove it the same way.
 Each copy has a random ID, its settings, and the titles, lists and ratings you add. If you connect
 Stremio, its sign-in key is stored encrypted, along with a copy of your watch history. Mycelium does
 not store your email address. It also notes the last day Stremio used your copy, which is how the
-setup page counts copies in use. "Delete my Mycelium data" on the settings page removes all of it.
+setup page counts copies in use. The "Mycelium users' favourites" row is made from totals of what
+people loved and liked: a title needs at least 5 copies, and no copy is named. You can leave your
+titles out of it in settings. "Delete my Mycelium data" on the settings page removes all of it.
 
 ## Moving over from the offline suite
 

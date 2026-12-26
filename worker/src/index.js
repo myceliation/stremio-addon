@@ -6,6 +6,7 @@ import { CAT_ROWS } from "./catrows.js";
 import { BUILDERS, genreId, COUNTRIES_BY_NAME, WIDE_COUNTRIES } from "./catalogs.js";
 import { ITEM_META } from "./itemmeta.js";
 import { syncAwards, awardItems } from "./awardsync.js";
+import { favourites, dailyFavourites } from "./favourites.js";
 import { AWARD_LISTS } from "./awards.js";
 const AWARD_IDS = new Set(AWARD_LISTS.map(a => a.id));
 import { pagedCatalog, newBudget, toMeta, imdbMap, tmdb, titleInfo } from "./tmdb.js";
@@ -19,16 +20,16 @@ import UI_PLUGIN from "./uiplugin.js";
 import { subtitlesRoute, retimeRoute, cleanSubs, maskSubs } from "./subtitles.js";
 
 export default {
-  // hourly (wrangler.toml [triggers]): even hours keep the festival and award rows current; odd hours put a new version
-  // of Mycelium's add-ons into the Stremio accounts of everyone who connected theirs (Stremio keeps the copy it installed)
+  // three timers (wrangler.toml [triggers]): award pages every other hour, totals every three hours, and updates twice a
+  // day: new versions of Mycelium's add-ons into the accounts that asked for it (Stremio keeps the copy it installed)
   async scheduled(event, env, ctx) {
     ctx.waitUntil(ALS.run({ used: 0 }, async () => {
       const e2 = { ...env, DB: countingDB(env.DB) };
-      // every ten minutes: new versions into connected accounts; every other hour (at :17): one awards page
-      const awards = event.cron === "17 */2 * * *", job = awards ? "awards" : "updates";
-      if (!awards && new Date(event.scheduledTime || Date.now()).getUTCMinutes() < 10) await countUsage(e2).catch(e => console.error("usage", e && e.stack || e));
-      try { console.log(job, JSON.stringify(awards ? await syncAwards(e2) : await autoUpdate(e2))); }
-      catch (e) { console.error(job, e && e.stack || e); }
+      const at = event.scheduledTime || Date.now();
+      const job = async (name, f) => { try { console.log(name, JSON.stringify(await f())); } catch (e) { console.error(name, e && e.stack || e); } };
+      if (event.cron === "17 */2 * * *") await job("awards", () => syncAwards(e2));
+      else if (event.cron === "47 */3 * * *") { await job("usage", () => countUsage(e2)); await job("favourites", () => dailyFavourites(e2)); }
+      else if (await updateDay(e2, at)) await job("updates", () => autoUpdate(e2));
     }));
   },
   async fetch(req, env, ctx) {
@@ -298,7 +299,7 @@ async function api(req, env, ctx, url, origin, user, p) {
       const keep = ["mgTop", "mgAll", "histV", "batches", "origin", "servedBuild", "autoBuild", "homeServices", "homeServicesFor"];
       const hadSubs = subsOn(user);
       user.settings = { ...sanitizeSettings(b, user.settings), ...Object.fromEntries(keep.map(k => [k, user.settings[k]])) };
-      // the subtitles add-on was turned on or off: accounts kept up to date get it (or lose it) within minutes
+      // the subtitles add-on was turned on or off: accounts kept up to date get it (or lose it) at the next update check
       if (hadSubs !== subsOn(user) && user.settings.autoBuild) user.settings.autoBuild = "changed";
       await S.saveSettings(env, user);
       await ensureHomeServices(env, user).catch(() => {});
@@ -306,7 +307,7 @@ async function api(req, env, ctx, url, origin, user, p) {
     return json({
       settings: { ...user.settings, subs: maskSubs(user.settings.subs) }, share: `${origin}/u/${user.share}`,
       install: `${origin}/${T}/manifest.json`, installWatched: `${origin}/${T}/watched/manifest.json`, installSubs: `${origin}/${T}/subs/manifest.json`,
-      historyConnected: !!user.auth_enc, counts: await S.listCounts(env, user.uid), lists: await S.getLists(env, user.uid),
+      updateReady: user.settings.servedBuild !== BUILD, historyConnected: !!user.auth_enc, counts: await S.listCounts(env, user.uid), lists: await S.getLists(env, user.uid),
     });
   }
 
@@ -409,7 +410,7 @@ async function api(req, env, ctx, url, origin, user, p) {
     const code = String(b.share || "").trim().replace(/^.*\/u\//, "").replace(/[/?#].*$/, "");
     const from = /^[A-Za-z0-9_-]{6,40}$/.test(code) ? await S.userByShare(env, code) : null;
     if (!from || from.uid === user.uid) return json({ ok: false, error: "No Mycelium user has that share link." });
-    const KEEP = ["origin", "servedBuild", "autoBuild", "displayName", "mgTop", "mgAll", "histV", "batches", "homeServicesFor"];
+    const KEEP = ["origin", "servedBuild", "autoBuild", "displayName", "mgTop", "mgAll", "histV", "batches", "homeServicesFor", "countFavs"];
     const mine = Object.fromEntries(KEEP.filter(k => k in user.settings).map(k => [k, user.settings[k]]));
     const mySubs = user.settings.subs;
     user.settings = { ...structuredClone(from.settings), ...mine };
@@ -520,6 +521,7 @@ function sanitizeSettings(s, old = {}) {
   for (const k of ["hideIgnored", "hideWatched", "shelveButton"]) out[k] = !!s[k];
   out.autoUpdate = s.autoUpdate !== false;
   out.plainNames = !!s.plainNames;
+  out.countFavs = s.countFavs !== false;
   out.subs = cleanSubs(s.subs, old.subs);
   return out;
 }
@@ -552,7 +554,7 @@ async function catalog(env, user, type, id, extra) {
   if (id === "titles") return titleSearch(env, type, extra.search, skip);
   if (id === "director" || id === "actor") return (await isTitle(env, extra.search, "movie")) ? [] : people(env, id, extra.search, skip);
   // the 🍄 Mycelium row: import, settings, your lists, then one tile per microgenre family (opens it in Discover)
-  if (id === "tools") return skip ? [] : [...(user.settings.servedBuild && user.settings.servedBuild !== BUILD ? ["myc:tool:update"] : []),
+  if (id === "tools") return skip ? [] : [...(user.settings.servedBuild !== BUILD ? ["myc:tool:update"] : []),
     ...["import", "settings", "lists"].map(k => "myc:tool:" + k), ...FAMILIES.map(([f]) => "myc:fam:" + f)]
     .map(k => tileMeta(env.ORIGIN, user, k)).filter(Boolean);
   if (id === "import") {
@@ -574,6 +576,7 @@ async function catalog(env, user, type, id, extra) {
   if (kind === "popular") spec = BUILDERS.popular(type, extra, c);
   else if (kind === "cinema") spec = await BUILDERS.cinema(type, extra, c);
   else if (kind === "digital") spec = BUILDERS.digital(type, extra, c);
+  else if (kind === "favs") spec = { static: await favourites(env, type) };
   else if (kind === "gems") spec = BUILDERS.gems(type, extra, c);
   else if (kind === "browse") spec = BUILDERS.browse(type, extra, c);
   else if (kind === "prov") spec = await BUILDERS.provider(type, extra, c, arg);
@@ -592,7 +595,7 @@ async function catalog(env, user, type, id, extra) {
       const cat = (await Promise.all(catKeys.map(k => S.catalogueItems(env, k)))).flat();
       if (cat.length) { const have = new Set((spec.static || []).map(x => x.id)); spec = { ...spec, static: [...(spec.static || []), ...cat.filter(x => !have.has(x.id))] }; }
     }
-    // festival and award rows: this year's winners and nominees (added by the hourly job) before the starting list
+    // festival and award rows: this year's winners and nominees (added by the awards timer) before the starting list
     if (m && spec && AWARD_IDS.has(m.id)) {
       const live = await awardItems(env, m.id).catch(() => []);
       const have = new Set(live.map(x => x.id));
@@ -868,6 +871,16 @@ function tvSafe(user, m) {
 
 // ── automatic updates: a new version of the add-ons goes into the Stremio account of everyone who connected theirs,
 // a few accounts per run (each takes about six of the run's 50 requests). Only where Mycelium is still installed.
+// When to look: twice a day for the first week after a new version, then one day a week until the next one.
+async function updateDay(env, at) {
+  const row = await env.DB.prepare("SELECT v FROM site_stats WHERE k='release'").first(), rel = row ? JSON.parse(row.v) : {};
+  if (rel.build !== BUILD) {
+    await env.DB.prepare("INSERT OR REPLACE INTO site_stats (k, v) VALUES ('release', ?)").bind(JSON.stringify({ build: BUILD, at })).run();
+    return true;
+  }
+  const days = Math.floor((at - rel.at) / 864e5);
+  return days < 7 || days % 7 === 0;
+}
 // Only accounts that used an install or update button themselves (autoBuild is set then), and only where this very copy
 // of Mycelium is still in the Stremio account: its own link there also says which address the site is on.
 async function autoUpdate(env, max = 3) {

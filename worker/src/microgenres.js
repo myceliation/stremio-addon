@@ -1,3 +1,4 @@
+import { OLD_NAMES } from "./oldnames.js";
 import { SHORT25 } from "./shortnames.js";
 import { LONGER } from "./longer.js";
 import { STUDIO_TWINS } from "./studiotwins.js";
@@ -1343,5 +1344,6 @@ export function mgByName(name, type, fam) {
   if (!name) return null;
   const pool = MICROGENRES.filter(x => !type || x.type === type);
   return (fam && pool.find(x => x.name === name && familiesOf(x).includes(fam)))
-    || pool.find(x => x.long === name) || pool.find(x => x.tag === name) || pool.find(x => x.name === name) || null;
+    || pool.find(x => x.long === name) || pool.find(x => x.tag === name) || pool.find(x => x.name === name)
+    || MG_BY_ID[OLD_NAMES[type + "|" + name]] || null;      // a name from an older installed version
 }

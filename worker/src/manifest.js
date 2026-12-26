@@ -6,7 +6,7 @@ import { COUNTRY_NAMES, TMDB_SORTS, WIDE_COUNTRIES } from "./catalogs.js";
 import { warsFor, topicsFor, MADE_IN, SIDE_ALL, SIDE_OTHER, KINDS } from "./sides.js";
 
 export const ADDON_ID = "community.myceliation.mycelium";
-export const VERSION = "0.14.5";
+export const VERSION = "0.15.0";
 
 const skip = { name: "skip" };
 // Phones and TVs: Stremio's Android, iOS and TV apps show only the dropdown called "genre". So in the add-ons
@@ -125,6 +125,8 @@ export function buildManifest(user, origin, lists = []) {
     const m = MG_BY_ID[mid];
     if (m) cats.push({ type: m.type, id: `mg.${mid}`, name: `🍄 ${m.tag}`, extra: [skip] });
   }
+  // what the most copies of Mycelium loved or liked (src/favourites.js)
+  if (r.favs !== false) cats.push(...both("favs", "💜 Mycelium users' favourites", () => [skip]));
   if (r.gems) cats.push(...both("gems", "💎 Hidden gems", t => leanExtras(t, { sorts: [] })));
   // Browse everything: an accurate replacement for Discover's Popular / New / year dropdowns.
   // Sort is required, so it stays off the Home board and opens on "Popular" in Discover.

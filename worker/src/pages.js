@@ -144,7 +144,8 @@ ${insideCard()}
     <p class="note"><b>Start from someone's setup.</b> New accounts already start with the full setup (every region, streaming service and Home row); "Use the full setup" puts an older account back to it, keeping your own genres. Or paste the share link of another Mycelium user (the "Copy share link" button on their settings page, under "Share what you loved, liked and watched") to copy all their settings here: rows, regions, services, microgenres, your-own genres. Your lists, library and account stay yours.</p>
     <div class="row"><input type="text" id="setupShare" placeholder="https://mycelium…/u/…" style="max-width:420px;margin:0"><button class="btn ghost" id="copyBtn" type="button">Copy their setup</button><button class="btn ghost" id="fullBtn" type="button">Use the full setup</button><span class="note" id="copyNote"></span></div>
     <p class="note">Mycelium is one main add-on plus <b id="addonCount">its</b> Discover add-ons: every microgenre family, your Library by microgenre, wars from every side, and every streaming service and TV channel. <b>Install everything</b> puts all of them in your Stremio account at once, at the top, on every device. It asks you to approve a one-time Stremio code; that sign-in is used once and not kept.</p>
-    <label class="chk" style="margin-top:8px"><input type="checkbox" id="installKeep" checked> Keep them up to date by themselves: keeps this Stremio account connected to Mycelium, so every new version (and every change you make here) reaches all your devices without installing again. Untick to sign in just once.</label>
+    <label class="chk" style="margin-top:8px"><input type="checkbox" id="installKeep" checked> Keep them up to date by themselves: keeps this Stremio account connected to Mycelium, so new versions reach all your devices without installing again. It checks twice a day in the week after a new version, then once a week. After changing your rows here, press the button again to see them at once. Untick to sign in just once.</label>
+    <p class="hidden" id="updateReady" style="margin-top:10px"><b>Stremio doesn't have the newest version yet.</b> Press the button below once to put it there. You don't need to remove anything first, and your lists and settings stay.</p>
     <div class="row" style="margin-top:10px"><button class="btn primary" id="installAll" type="button">Install everything in Stremio</button>
       <span class="note" id="installAllNote"></span></div>
     <div id="installCode" class="hidden" style="margin-top:12px"><div class="code" id="installCodeText"></div>
@@ -205,6 +206,7 @@ ${insideCard()}
       <label class="chk"><input type="checkbox" id="autoUpdate"> Update Mycelium in Stremio by itself when there's a new version (needs your Stremio account connected, above; otherwise a 🍄 “Update Mycelium” tile appears in the Mycelium row)</label>
       <label class="chk"><input type="checkbox" id="serviceHome"> Home rows for the 6 biggest streaming services where you live (every service is always in Discover → 📺 Streaming services; rows also appear as separate entries in Discover's list)</label>
       <label class="chk"><input type="checkbox" id="serviceRows"> A Home row for every streaming service you picked (with hundreds of services this adds several "Mycelium · Services" add-ons)</label>
+      <label class="chk"><input type="checkbox" id="countFavs"> Count what I loved and liked in Mycelium users' favourites (a title shows only once at least 5 copies have it, and never says whose)</label>
       <label class="chk"><input type="checkbox" id="mgLinks"> List each title's microgenres on its page, as links (Mycelium then supplies title pages, using Cinemeta's details)</label>
     </div>
   </section>
@@ -257,7 +259,7 @@ ${insideCard()}
       <p class="note">OpenSubtitles works with no key. Each site below adds more files to choose from and to check timing against. Each key is free: open the link, make an account, copy the key and paste it here. Keys are kept with your Mycelium settings, are used only to search that site for you, and are never shown in Stremio or shared through your share link.</p>
       ${SUB_KEYS.map(k => `<div class="row" style="margin-top:8px"><label for="subsKey_${k.id}" style="min-width:110px">${esc(k.name)}</label><input type="text" id="subsKey_${k.id}" autocomplete="off" spellcheck="false" placeholder="Paste your ${esc(k.name)} key" style="max-width:320px"><a class="btn ghost" href="${k.signup}" target="_blank" rel="noopener">Get a free key</a><span class="note">${esc(k.note)}</span></div>`).join("")}
     </details>
-    <p class="note">Choose at least one language and press Save changes. Then install the add-on: press the button below, or use "Install everything" at the top. If "Keep them up to date" is on, it is added by itself, usually within an hour, and removed the same way when you turn it off. Later changes to the languages need no reinstall.</p>
+    <p class="note">Choose at least one language and press Save changes. Then install the add-on: press the button below, or use "Install everything" at the top. If "Keep them up to date" is on, it is added by itself at the next check (twice a day in the week after a new version, then once a week), and removed the same way when you turn it off. Later changes to the languages need no reinstall.</p>
     <div class="row"><a class="btn" id="subsInstall">Open in Stremio app</a><a class="btn ghost" id="subsWeb" target="_blank" rel="noopener">Install on web.stremio.com</a><button class="btn ghost" id="subsCopy" type="button">Copy its link</button></div></div>
   </section>
 
@@ -269,7 +271,7 @@ ${insideCard()}
   const script = `
 let token=${js(token)}||(()=>{try{return localStorage.getItem("mycelium_token")||""}catch{return""}})();
 ${COMMON_JS}
-const ROWS=[["library","📚 Library"],["history","🕓 Watch history (needs connection)"],["loved","❤ Loved & liked (Stremio's Like and Love buttons count)"],["waiting","⏳ Waiting for release"],["rewatch","🔁 Rewatch"],["forYou","✨ For you (from what you loved, liked and watched)"],["popular","🔥 Popular this week"],["cinema","🎟 Only in cinemas"],["digital","📦 New on digital"],["gems","💎 Hidden gems"],["browse","🔎 All films / All series (Discover only: every filter and sort)"],["people","🎬 Director / actor search"],["tools","🍄 Mycelium tools row (import, settings)"],["historyAddon","🕓 The separate Watch History add-on (Stremio now shows what you've watched by itself; Mycelium keeps syncing it either way)"]];
+const ROWS=[["library","📚 Library"],["history","🕓 Watch history (needs connection)"],["loved","❤ Loved & liked (Stremio's Like and Love buttons count)"],["waiting","⏳ Waiting for release"],["rewatch","🔁 Rewatch"],["forYou","✨ For you (from what you loved, liked and watched)"],["popular","🔥 Popular this week"],["cinema","🎟 Only in cinemas"],["digital","📦 New on digital"],["gems","💎 Hidden gems"],["favs","💜 Mycelium users' favourites (what the most people loved or liked)"],["browse","🔎 All films / All series (Discover only: every filter and sort)"],["people","🎬 Director / actor search"],["tools","🍄 Mycelium tools row (import, settings)"],["historyAddon","🕓 The separate Watch History add-on (Stremio now shows what you've watched by itself; Mycelium keeps syncing it either way)"]];
 const SHELVES=${js(SHELF_OPTS.slice(0, 9))};
 $("rows").innerHTML=ROWS.map(([k,l])=>'<label class="chk"><input type="checkbox" data-row="'+k+'">'+l+'</label>').join("");
 let state=null;
@@ -305,7 +307,7 @@ $("copyBtn").onclick=async()=>{const v=$("setupShare").value.trim();if(!v)return
 $("installAll").onclick=async()=>{$("installAll").disabled=true;$("installAllNote").textContent="Working…";let r=await api("addon-order",{where:"top",keep:$("installKeep").checked});
   if(r.needCode){try{const key=await codeLogin((code,link)=>{$("installCodeText").textContent=code;$("installCodeLink").href=link;$("installCode").classList.remove("hidden")});
       r=await api("addon-order",{where:"top",authKey:key,keep:$("installKeep").checked})}catch(e){r={error:e.message}}$("installCode").classList.add("hidden")}
-  $("installAllNote").textContent=r.ok?"Done: "+r.refreshed+" add-ons installed at the top"+(r.kept?", and they'll now update by themselves":"")+". Restart Stremio (on phones and TVs, close and reopen the app) to see them.":"Couldn't install: "+(r.error||"code expired");$("installAll").disabled=false};
+  $("installAllNote").textContent=r.ok?"Done: "+r.refreshed+" add-ons installed at the top"+(r.kept?", and they'll now update by themselves":"")+". Restart Stremio (on phones and TVs, close and reopen the app) to see them.":"Couldn't install: "+(r.error||"code expired");$("installAll").disabled=false;if(r.ok)$("updateReady").classList.add("hidden")};
 async function addonLinks(){try{const urls=await api("addons");$("addonCount").textContent=(urls.length-1)+"";
   $("addonLinks").innerHTML=urls.map((u,i)=>'<div class="row"><code class="note" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(u.split("/").slice(4).join("/"))+'</code><button class="btn ghost" type="button" data-u="'+esc(u)+'">Copy</button></div>').join("");
   $("addonLinks").onclick=e=>{const u=e.target.dataset.u;if(u){navigator.clipboard.writeText(u);toast("Link copied")}}}catch{}}
@@ -367,10 +369,10 @@ async function load(quiet){
   $("signin").classList.add("hidden");$("settings").classList.remove("hidden");
   installButtons(state.install,"installApp","installWeb","copyUrl");installButtons(state.installSubs,"subsInstall","subsWeb","subsCopy");addonLinks();$("historyLink").href="/"+token+"/history";
   $("importLink").href="/"+token+"/import";$("shareLink").href=state.share;$("copyShare").onclick=()=>{navigator.clipboard.writeText(state.share);toast("Share link copied")};
-  renderLists();showHist(!!state.historyConnected);
+  $("updateReady").classList.toggle("hidden",!state.updateReady);renderLists();showHist(!!state.historyConnected);
   if(quiet)return;
   document.querySelectorAll("[data-row]").forEach(c=>c.checked=!!s.rows[c.dataset.row]);
-  initServices(s);["hideIgnored","hideWatched","shelveButton"].forEach(k=>$(k).checked=!!s[k]);$("autoUpdate").checked=s.autoUpdate!==false;$("plainNames").checked=!!s.plainNames;$("mgLinks").checked=s.mgLinks!==false;$("serviceRows").checked=!!s.serviceRows;$("serviceHome").checked=!!s.serviceHome;$("displayName").value=s.displayName||"";
+  initServices(s);["hideIgnored","hideWatched","shelveButton"].forEach(k=>$(k).checked=!!s[k]);$("autoUpdate").checked=s.autoUpdate!==false;$("plainNames").checked=!!s.plainNames;$("mgLinks").checked=s.mgLinks!==false;$("countFavs").checked=s.countFavs!==false;$("serviceRows").checked=!!s.serviceRows;$("serviceHome").checked=!!s.serviceHome;$("displayName").value=s.displayName||"";
   {const sb=s.subs||{};$("subsOn").checked=!!sb.on;[1,2,3].forEach(i=>$("subsLang"+i).value=(sb.langs||[])[i-1]||"");$("subsPer").value=String(sb.per||4);document.querySelectorAll("[id^=subsKey_]").forEach(x=>x.value=(sb.keys||{})[x.id.slice(8)]||"");showSubs();}
   document.querySelectorAll("#mgs input").forEach(c=>c.checked=s.microgenres.includes(c.value));
   $("custom").innerHTML="";(s.custom||[]).forEach(customRow);
@@ -378,7 +380,7 @@ async function load(quiet){
 }
 $("save").onclick=async()=>{
   const regs=[...document.querySelectorAll("#regionsGrid input:checked")].map(c=>c.value);const home=$("homeRegion").value;
-  const s={regions:[home,...regs.filter(r=>r!==home)].filter(Boolean),hideIgnored:$("hideIgnored").checked,autoUpdate:$("autoUpdate").checked,plainNames:$("plainNames").checked,hideWatched:$("hideWatched").checked,shelveButton:$("shelveButton").checked,mgLinks:$("mgLinks").checked,serviceRows:$("serviceRows").checked,serviceHome:$("serviceHome").checked,displayName:$("displayName").value,
+  const s={regions:[home,...regs.filter(r=>r!==home)].filter(Boolean),hideIgnored:$("hideIgnored").checked,autoUpdate:$("autoUpdate").checked,plainNames:$("plainNames").checked,hideWatched:$("hideWatched").checked,shelveButton:$("shelveButton").checked,mgLinks:$("mgLinks").checked,countFavs:$("countFavs").checked,serviceRows:$("serviceRows").checked,serviceHome:$("serviceHome").checked,displayName:$("displayName").value,
     subs:{on:$("subsOn").checked,langs:[1,2,3].map(i=>$("subsLang"+i).value).filter(Boolean),per:+$("subsPer").value,keys:Object.fromEntries([...document.querySelectorAll("[id^=subsKey_]")].map(x=>[x.id.slice(8),x.value.trim()]))},
     rows:Object.fromEntries([...document.querySelectorAll("[data-row]")].map(c=>[c.dataset.row,c.checked])),
     providers:[...chosenProv.values()],

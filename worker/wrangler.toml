@@ -16,5 +16,7 @@ enabled = true
 # Every other hour Cloudflare re-reads one festival or award page on Wikipedia and adds new winners and nominees
 # (src/awardsync.js). Free plan; nothing on your PC or anywhere else needs to run.
 [triggers]
-# Every ten minutes: puts a new version into the Stremio accounts that asked to be kept up to date.
-crons = ["17 */2 * * *", "*/10 * * * *"]
+# 47 */3: works out the totals shown on the setup page and the users' favourites row.
+# */10 6,18: twice a day, for an hour, a few accounts at a time, puts a new version into the Stremio accounts that asked
+# to be kept up to date. A week after a new version it only looks once a week (updateDay in src/index.js).
+crons = ["17 */2 * * *", "47 */3 * * *", "*/10 6,18 * * *"]

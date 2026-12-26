@@ -41,7 +41,7 @@ export const DEFAULT_SETTINGS = {
   regions: ["US"],            // first one is home; rows can switch between them
   displayName: "",
   rows: { library: true, history: true, loved: true, waiting: true, rewatch: true, rated: false,
-          forYou: true, popular: true, cinema: true, digital: true, gems: true, browse: true, people: false, tools: true,
+          forYou: true, popular: true, cinema: true, digital: true, gems: true, favs: true, browse: true, people: false, tools: true,
           historyAddon: false },   // the separate Watch History add-on: Stremio now shows what you've watched itself
   providers: [{ id: "8|175", name: "Netflix" }, { id: "1899|384|1825", name: "Max" }, { id: "258", name: "Criterion Channel" }],
   microgenres: [],            // Home rows for single microgenres: none until you pick some (they're all in Discover anyway)
@@ -51,6 +51,7 @@ export const DEFAULT_SETTINGS = {
   shelveButton: true,
   subs: { on: false, langs: [], per: 4 },   // the separate Mycelium Subtitles add-on: off until you turn it on
   mgLinks: true,
+  countFavs: true,            // count what you loved and liked in the users' favourites row (totals only)
   plainNames: false,          // true: row names without emoji, for Samsung and LG TV apps
   autoUpdate: true,           // with Stremio connected: new versions of Mycelium's add-ons are put in your account by themselves
   serviceRows: false,

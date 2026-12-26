@@ -1,4 +1,4 @@
-// Automatic updates, with a made-up database and a made-up Stremio: no real account is used. Run: node test/autoupdate.mjs
+// Made for Guy. Automatic updates, with a made-up database and a made-up Stremio: no real account is used. Run: node test/autoupdate.mjs
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
@@ -32,7 +32,8 @@ async function person(name, settings, addons) {
   if (addons) accounts[name] = { addons: addons(u.token) };
   return u;
 }
-const tick = async () => { const w = []; await worker.scheduled({ cron: "*/10 * * * *", scheduledTime: Date.now() }, env, { waitUntil: p => w.push(p) }); await Promise.all(w); };
+let clock = Date.now();
+const tick = async () => { const w = []; await worker.scheduled({ cron: "*/10 6,18 * * *", scheduledTime: clock }, env, { waitUntil: p => w.push(p) }); await Promise.all(w); };
 const settings = u => JSON.parse(sql.prepare("SELECT settings FROM users WHERE uid=?").get(u.uid).settings);
 const mainOf = n => accounts[n].addons.find(a => a.manifest.id === "community.myceliation.mycelium");
 
@@ -73,7 +74,7 @@ globalThis.caches = { default: { match: async () => undefined, put: async () => 
 await get(`/${a.token}/catalog/movie/list.library.json`); await get(`/${g.token}/library/movie/catalog/movie/list.library.json`);
 assert.equal(seen(a), day); assert.equal(seen(g), day);
 sql.prepare("UPDATE users SET seen=? WHERE uid=?").run(day - 7, f.uid);      // eight days ago counting today: not in the week
-const w = []; await worker.scheduled({ cron: "*/10 * * * *", scheduledTime: Date.UTC(2026, 0, 1, 5, 0) }, env, { waitUntil: p => w.push(p) }); await Promise.all(w);
+const w = []; await worker.scheduled({ cron: "47 */3 * * *", scheduledTime: clock }, env, { waitUntil: p => w.push(p) }); await Promise.all(w);
 assert.deepEqual(await (await get("/api/usage")).json(), { week: 2, since: day, days: 1 });
 console.log("ok usage: two copies counted, only the day kept");
 
@@ -96,3 +97,28 @@ await S.deleteUser(env, h);
 for (const t of ["users", "items", "lists", "ratings", "history", "jobs"]) assert.equal(sql.prepare(`SELECT COUNT(*) n FROM ${t} WHERE uid=?`).get(h.uid).n, 0, t);
 assert.equal(sql.prepare("SELECT COUNT(*) n FROM job_rows").get().n, 0);
 console.log("ok delete removes everything");
+
+// the schedule: twice a day for a week after a release, then one day a week
+{ const day1 = clock, quiet = await person("keyQ", { autoBuild: "old" }, t => [old(t)]), version = () => mainOf("keyQ").manifest.version;
+  clock = day1 + 9 * 864e5; await tick(); assert.equal(version(), "0.12.0", "day 9: not looking");
+  clock = day1 + 14 * 864e5 + 6e5; await tick(); assert.notEqual(version(), "0.12.0", "day 14: the weekly look"); clock = day1; }
+console.log("ok checks daily for a week after a release, then weekly");
+
+// users' favourites: totals only, at least five copies, and only copies that take part
+{ const add = async (u, id) => sql.prepare("INSERT OR IGNORE INTO items VALUES (?,?,?,?,?)").run(u.uid, "loved", id, "movie", 1);
+  for (const id of ["tt1", "tt2", "tt3"]) sql.prepare("INSERT INTO titles (id, type, name) VALUES (?,?,?)").run(id, "movie", "Film " + id);
+  const us = []; for (let i = 0; i < 6; i++) us.push(await S.createUser(env));
+  for (const u of us) await add(u, "tt1"); for (const u of us.slice(0, 4)) await add(u, "tt2"); for (const u of us.slice(1)) await add(u, "tt3");
+  us[5].settings.countFavs = false; await S.saveSettings(env, us[5]);
+  sql.prepare("DELETE FROM site_stats WHERE k='favourites'").run();
+  const w = []; await worker.scheduled({ cron: "47 */3 * * *", scheduledTime: clock }, env, { waitUntil: p => w.push(p) }); await Promise.all(w);
+  const r = await (await get(`/${us[0].token}/catalog/movie/favs.json`)).json();
+  assert.deepEqual(r.metas.map(m => m.id), ["tt1"]); assert(!/uid|count/i.test(sql.prepare("SELECT v FROM site_stats WHERE k='favourites'").get().v)); }
+console.log("ok favourites: five copies or more, opted-out copies left out, no one named");
+
+// an old installed version: its dropdown names still open something, and it is offered the update
+{ const { mgByName } = await import("../src/microgenres.js"), { OLD_NAMES } = await import("../src/oldnames.js");
+  for (const k of Object.keys(OLD_NAMES)) { const [type, ...n] = k.split("|"); assert(mgByName(n.join("|"), type, "horror"), k); }
+  const u = await S.createUser(env), names = async () => (await (await get(`/${u.token}/catalog/movie/tools.json`)).json()).metas.map(m => m.name);
+  assert.equal((await names())[0], "Update Mycelium"); await get(`/${u.token}/manifest.json`); assert.notEqual((await names())[0], "Update Mycelium"); }
+console.log("ok older installs: every dropdown name works, and the update tile shows until they update");
