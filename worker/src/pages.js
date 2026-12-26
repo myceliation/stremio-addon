@@ -86,7 +86,7 @@ const COMMON_JS = `
 const $=id=>document.getElementById(id);
 const toast=m=>{const t=document.createElement("div");t.className="toast";t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),2600)};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const api=(path,body)=>fetch("/"+token+"/api/"+path,body===undefined?{}:{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}).then(r=>r.json());
+const api=(path,body)=>fetch("/"+token+"/api/"+path,body===undefined?{}:{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}).then(r=>r.json()).catch(()=>({error:"Mycelium didn't answer. Try again in a minute."}));
 // Stremio's code login runs in your browser (Stremio's code service doesn't answer Cloudflare's servers, but it does answer browsers)
 async function codeLogin(show){let c={};try{c=await(await fetch("https://link.stremio.com/api/v2/create?type=Create")).json()}catch{}
   const r=c.result||c;if(!r.code)throw new Error("Stremio didn't hand out a code. Try again in a minute.");
@@ -150,16 +150,17 @@ ${insideCard()}
     <label class="chk" style="margin-top:8px"><input type="checkbox" id="installKeep" checked> Keep them up to date by themselves: keeps this Stremio account connected to Mycelium, so new versions reach all your devices without installing again. It checks twice a day in the week after a new version, then once a week. After changing your rows here, press the button again to see them at once. Untick to sign in just once.</label>
     <p class="hidden" id="updateReady" style="margin-top:10px"><b>Stremio doesn't have the newest version yet.</b> Press the button below once to put it there. You don't need to remove anything first, and your lists and settings stay.</p>
     <div class="row" style="margin-top:10px"><button class="btn primary" id="installAll" type="button">Install everything in Stremio</button>
-      <span class="note" id="installAllNote"></span></div>
+      <button class="btn hidden" id="installOther" type="button">Install in a different Stremio account</button></div>
+    <p class="note hidden" id="installWhere" style="margin-top:6px">The first button uses the Stremio account that is connected here. For another account, for example on someone else's TV, use the second one: it asks for a code and doesn't change your connection.</p>
+    <p class="note" id="installAllNote" role="status" style="margin-top:8px"></p>
     <div id="installCode" class="hidden" style="margin-top:12px"><div class="code" id="installCodeText"></div>
       <div class="row"><a class="btn" id="installCodeLink" target="_blank" rel="noopener">Open link.stremio.com</a><span class="note">Approve it there; this page carries on by itself.</span></div></div>
-    <details style="margin-top:14px"><summary class="note">Or install them one at a time</summary>
-      <p class="note">In Stremio open <b>Add-ons</b>, paste a link into the search box at the top, press Enter and click <b>Install</b>. The main one first:</p>
-      <div class="row"><button class="btn" id="copyUrl" type="button">Copy the main link</button>
-        <a class="btn" id="installWeb" target="_blank" rel="noopener">Install on web.stremio.com</a>
-        <a class="btn ghost" id="installApp">Open in Stremio app</a></div>
-      <div id="addonLinks" style="display:grid;gap:6px;margin-top:10px"></div></details>
-    <p class="note" style="margin-top:10px">Keep the link private: it's the key to your lists. Installed once, Stremio carries it to your other devices. If <i>Open in Stremio app</i> does nothing, that's a current Stremio bug; copy-paste always works.</p>
+    <h3 style="margin-top:18px">Or by link</h3>
+    <p class="note"><b>Install in Stremio</b> opens the app. If nothing happens, press <b>Copy link</b>, open <b>Add-ons</b> in Stremio, paste it into the search box and press Enter. The main one has the Home rows; the others add the Discover lists.</p>
+    <div class="listrow" style="margin-top:8px"><b style="flex:1;min-width:180px">Main add-on<br><code class="note" id="shortUrl" style="font-weight:400;overflow-wrap:anywhere"></code></b><a class="btn primary" id="installApp">Install in Stremio</a><button class="btn primary" id="copyUrl" type="button">Copy link</button><a class="btn ghost" id="installWeb" target="_blank" rel="noopener">Use web.stremio.com</a></div>
+    <details style="margin-top:8px"><summary class="note">The other <span id="linkCount"></span> add-ons</summary>
+      <div id="addonLinks" style="margin-top:6px"></div></details>
+    <p class="note" style="margin-top:10px">Keep the link private: it's the key to your lists. Installed once, Stremio carries it to your other devices.</p>
     <p class="note" style="margin-top:6px">The separate <a id="historyLink">Watch History</a> add-on is optional now: Stremio shows what you've watched by itself. Turn it on under Rows if you still want it.</p>
   </section>
 
@@ -289,7 +290,8 @@ function gotToken(t){token=t;try{localStorage.setItem("mycelium_token",t)}catch{
 $("newBtn").onclick=async()=>{$("newBtn").disabled=true;const r=await fetch("/api/new",{method:"POST"}),j=await r.json();
   if(j.token)gotToken(j.token);else{toast(j.error||"Couldn't create it");$("newBtn").disabled=false}};
 function installButtons(url,app,web,copy){const host=url.replace(/^https?:\\/\\//,"");$(app).href="stremio://"+host;
-  $(web).href="https://web.stremio.com/#/addons?addon="+encodeURIComponent(url);$(copy).onclick=()=>{navigator.clipboard.writeText(url);toast("Link copied")}}
+  $(web).href="https://web.stremio.com/#/addons?addon="+encodeURIComponent(url);$(copy).onclick=()=>copyText(url)}
+async function copyText(t){try{await navigator.clipboard.writeText(t);toast("Link copied")}catch{prompt("Copy this link:",t)}}
 function renderLists(){
   const c=state.counts||{},n=k=>((c[k]||{}).movie||0)+((c[k]||{}).series||0);
   $("stats").innerHTML=SHELVES.map(([k,l])=>'<div class="stat"><b>'+n(k).toLocaleString()+'</b><span>'+esc(l.replace(" (everything)",""))+'</span></div>').join("");
@@ -314,16 +316,20 @@ async function addonOrder(where){$("orderNote").textContent="Working…";let r=a
 $("fullBtn").onclick=async()=>{$("fullBtn").disabled=true;const r=await api("copy-setup",{full:1});$("copyNote").textContent=r.ok?"Full setup on. Reloading…":(r.error||"Couldn't change it");$("fullBtn").disabled=false;if(r.ok)setTimeout(()=>location.reload(),800)};
 $("copyBtn").onclick=async()=>{const v=$("setupShare").value.trim();if(!v)return;$("copyBtn").disabled=true;const r=await api("copy-setup",{share:v});
   $("copyNote").textContent=r.ok?"Copied. Reloading…":(r.error||"Couldn't copy");$("copyBtn").disabled=false;if(r.ok)setTimeout(()=>location.reload(),800)};
-$("installAll").onclick=async()=>{$("installAll").disabled=true;$("installAllNote").textContent="Working…";let r=await api("addon-order",{where:"top",keep:$("installKeep").checked});
+async function installEverything(other){const bs=[$("installAll"),$("installOther")];bs.forEach(b=>b.disabled=true);$("installAllNote").textContent="Working…";let r=await api("addon-order",{where:"top",keep:$("installKeep").checked,other});
   if(r.needCode){try{const key=await codeLogin((code,link)=>{$("installCodeText").textContent=code;$("installCodeLink").href=link;$("installCode").classList.remove("hidden")});
-      r=await api("addon-order",{where:"top",authKey:key,keep:$("installKeep").checked})}catch(e){r={error:e.message}}$("installCode").classList.add("hidden")}
-  $("installAllNote").textContent=r.ok?"Done: "+r.refreshed+" add-ons installed at the top"+(r.kept?", and they'll now update by themselves":"")+". Restart Stremio (on phones and TVs, close and reopen the app) to see them.":"Couldn't install: "+(r.error||"code expired");$("installAll").disabled=false;if(r.ok)$("updateReady").classList.add("hidden")};
-async function addonLinks(){try{const urls=await api("addons");$("addonCount").textContent=(urls.length-1)+"";
-  $("addonLinks").innerHTML=urls.map((u,i)=>'<div class="row"><code class="note" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(u.split("/").slice(4).join("/"))+'</code><button class="btn ghost" type="button" data-u="'+esc(u)+'">Copy</button></div>').join("");
-  $("addonLinks").onclick=e=>{const u=e.target.dataset.u;if(u){navigator.clipboard.writeText(u);toast("Link copied")}}}catch{}}
+      $("installAllNote").textContent="Code approved. Installing…";r=await api("addon-order",{where:"top",authKey:key,keep:$("installKeep").checked,other})}catch(e){r={error:e.message}}$("installCode").classList.add("hidden")}
+  const who=r.account?" in the Stremio account "+r.account:"";
+  $("installAllNote").textContent=!r.ok?"Couldn't install: "+(r.error||"code expired")+" You can use the links below instead.":r.checked?"Done: "+r.refreshed+" add-ons are"+who+(r.kept?", and they'll now update by themselves":"")+". Close Stremio completely and open it again to see them. If they aren't there, that device uses a different Stremio account.":"Stremio said yes, but the add-ons aren't"+(who||" in the account")+" yet. Wait a minute and press the button again, or use the links below.";
+  bs.forEach(b=>b.disabled=false);if(r.ok&&r.checked&&!other)$("updateReady").classList.add("hidden")}
+$("installAll").onclick=()=>installEverything(false);$("installOther").onclick=()=>installEverything(true);
+async function addonLinks(){const all=await api("addons?names=1");if(!Array.isArray(all))return;const rest=all.filter(a=>a.url!==state.install);
+  $("shortUrl").textContent=state.install.replace(/^https?:\\/\\//,"");$("addonCount").textContent=$("linkCount").textContent=rest.length;
+  $("addonLinks").innerHTML=rest.map(a=>'<div class="listrow"><span style="flex:1;min-width:180px">'+esc(a.name.replace(/^Mycelium · /,""))+'</span><a class="btn" href="'+esc(a.url.replace(/^https?/,"stremio"))+'">Install in Stremio</a><button class="btn" type="button" data-u="'+esc(a.url)+'">Copy link</button></div>').join("");
+  $("addonLinks").onclick=e=>{const u=e.target.dataset.u;if(u)copyText(u)}}
 $("orderKeep").onclick=()=>addonOrder("keep");$("orderTop").onclick=()=>addonOrder("top");$("orderCine").onclick=()=>addonOrder("after-cinemeta");
 $("histDisconnect").onclick=async()=>{await api("history/disconnect",{});showHist(false);toast("Disconnected; history copy deleted")};
-function showHist(on){$("histOff").classList.toggle("hidden",on);$("histOn").classList.toggle("hidden",!on);$("histConnect").disabled=false}
+function showHist(on){["installOther","installWhere"].forEach(k=>$(k).classList.toggle("hidden",!on));$("histOff").classList.toggle("hidden",on);$("histOn").classList.toggle("hidden",!on);$("histConnect").disabled=false}
 async function warm(){for(let i=0;i<30;i++){const j=await api("warm");if(j.error){$("histNote").textContent="Couldn't read your Stremio library: "+j.error;return}
   $("histNote").textContent=j.complete?"Connected. "+(j.titles||0).toLocaleString()+" titles in your Stremio library; finished ones are in Watched.":"Reading your Stremio library… "+(j.titles||0).toLocaleString();if(j.complete)return load(true)}}
 $("pushBtn").onclick=async()=>{$("pushBtn").disabled=true;let off=0,n=0;

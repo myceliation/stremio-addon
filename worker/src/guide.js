@@ -15,6 +15,8 @@ const sections = link => [
     <li>Keep the address of the page that opens. It is private: anyone who has it can change your lists.</li>
     <li>Press <b>Install everything in Stremio</b>. Approve the code on Stremio's own page, with the account your TV uses.</li>
     <li>Open Stremio again. Everything you install is in your Stremio account, so your TV gets it too.</li></ol>
+    <p class="tip">If the button doesn't work for you, use the links under "Or by link" in settings. Each add-on has two buttons: <b>Install in Stremio</b> opens the app, and <b>Copy link</b> gives you a short link to paste into the search box of Stremio's Add-ons page.</p>
+    <p class="tip">For someone else's TV, or a second account, press <b>Install in a different Stremio account</b>.</p>
     <p class="tip">On a TV or Fire TV you don't install anything. If the new rows don't show, close Stremio completely and open it again.</p>`],
   ["update", "Get the newest version", `<ol>
     <li>In Stremio, open <b>Add-ons</b>, find Mycelium and choose <b>Configure</b>.</li>

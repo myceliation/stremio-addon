@@ -64,6 +64,21 @@ console.log("ok subtitles turned on: the separate add-on is added");
 for (let i = 0; i < 9; i++) await person("many" + i, { autoBuild: "old" }, t => [old(t)]);
 await tick(); await tick(); await tick(); await tick();
 assert([...Array(9).keys()].every(i => mainOf("many" + i).manifest.version !== "0.12.0")); console.log("ok a queue is worked through");
+const sh = await person("keyS", { autoBuild: "old" }, () => []); const code = await S.shortCode(env, sh);
+assert.match(code, /^[a-z2-9]{10}$/); assert.equal((await S.userByToken(env, code)).uid, sh.uid); assert.equal(await S.shortCode(env, await S.userByToken(env, sh.token)), code);
+accounts.keyS.addons = [other("cinemeta"), old(code)]; await tick(); await tick();
+assert.equal(accounts.keyS.addons.filter(x => x.manifest.id === "community.myceliation.mycelium").length, 1); assert.notEqual(mainOf("keyS").manifest.version, "0.12.0");
+console.log("ok a copy installed by its short link is updated too, without doubles");
+// the install button: the connected account, or another one that stays unconnected
+accounts.keySister = { addons: [other("cinemeta"), old("someothercopy")] };
+const press = async body => (await worker.fetch(new Request(`${site}/${sh.token}/api/addon-order`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }), env, { waitUntil: () => {} })).json();
+assert.equal((await press({ where: "top", other: true })).needCode, true);
+const inst = await press({ where: "top", other: true, keep: true, authKey: "keySister".padEnd(24, "x") }); assert.equal(inst.ok, false);
+accounts["keySister".padEnd(24, "x")] = accounts.keySister;
+const inst2 = await press({ where: "top", other: true, keep: true, authKey: "keySister".padEnd(24, "x") }); assert(inst2.ok && inst2.checked && !inst2.kept);
+assert.equal(accounts.keySister.addons.filter(x => x.manifest.id === "community.myceliation.mycelium").length, 1);
+assert.equal(await S.authKeyOf(env, await S.userByToken(env, sh.token)), "keyS"); assert.equal((await press({ where: "top" })).checked, true);
+console.log("ok installing into another account replaces the old version there and leaves the connection alone");
 console.log("\nAll update checks passed.");
 
 // the usage total on the setup page

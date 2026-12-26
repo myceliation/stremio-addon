@@ -93,7 +93,21 @@ export function unpackSettings(text) {
 }
 export const rowToUser = r => r && { ...r, settings: mergeSettings(unpackSettings(r.settings)) };
 
+// No 0/o, 1/l/i. There are 8 x 31^9 (about 200 million million) codes, so one can't be found by guessing.
+const LETTERS = "abcdefghjkmnpqrstuvwxyz23456789", CODE = /^[2-9][a-hjkmnp-z2-9]{9}$/;
+/** The account's short link code, made the first time it is asked for. */
+export async function shortCode(env, user) {
+  for (let i = 0; i < 3 && !user.code; i++) {
+    const pick = s => { for (;;) { const b = crypto.getRandomValues(new Uint8Array(1))[0]; if (b < 256 - 256 % s.length) return s[b % s.length]; } };
+    const code = pick("23456789") + Array.from({ length: 9 }, () => pick(LETTERS)).join("");
+    await db(env).prepare("UPDATE users SET code=? WHERE uid=? AND code IS NULL").bind(code, user.uid).run().catch(() => {});
+    user.code = ((await db(env).prepare("SELECT code FROM users WHERE uid=?").bind(user.uid).first()) || {}).code;
+  }
+  return user.code || user.token;
+}
 export async function userByToken(env, token) {
+  // the short link: ten letters and digits, easy to type on a TV. It opens the same copy as the long one.
+  if (CODE.test(token || "")) return rowToUser(await db(env).prepare("SELECT * FROM users WHERE code=?").bind(token).first());
   if (!token || token.length < 30) return null;
   return rowToUser(await db(env).prepare("SELECT * FROM users WHERE token=?").bind(token).first());
 }

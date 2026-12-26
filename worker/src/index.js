@@ -313,7 +313,7 @@ async function api(req, env, ctx, url, origin, user, p) {
     }
     return json({
       settings: { ...user.settings, subs: maskSubs(user.settings.subs) }, share: `${origin}/u/${user.share}`,
-      install: `${origin}/${T}/manifest.json`, installWatched: `${origin}/${T}/watched/manifest.json`, installSubs: `${origin}/${T}/subs/manifest.json`,
+      install: `${origin}/${await S.shortCode(env, user)}/manifest.json`, installWatched: `${origin}/${T}/watched/manifest.json`, installSubs: `${origin}/${T}/subs/manifest.json`,
       updateReady: user.settings.servedBuild !== BUILD, historyConnected: !!user.auth_enc, counts: await S.listCounts(env, user.uid), lists: await S.getLists(env, user.uid),
     });
   }
@@ -416,6 +416,10 @@ async function api(req, env, ctx, url, origin, user, p) {
     return json({ filled: todo.length, done: !left });
   }
   if (p[0] === "addons") {
+    if (url.searchParams.get("names")) {                             // the settings page: every add-on with its name and short link
+      const C = await S.shortCode(env, user);
+      return json(Object.entries(await freshAddons(env, user, origin)).map(([u, m]) => ({ url: u.replace(`/${T}/`, `/${C}/`), name: m.name })));
+    }
     const packs = servicePacks(user, origin, await S.getLists(env, user.uid));
     return json([`${origin}/${T}/manifest.json`, ...(user.settings.rows.historyAddon ? [`${origin}/${T}/history/manifest.json`] : []),
       ...(user.settings.rows.library ? ["movie", "series"].flatMap(t => Array.from({ length: libPartCount(user, t) }, (_, i) => `${origin}/${T}/library${i ? i + 1 : ""}/${t}/manifest.json`)) : []),
@@ -464,9 +468,10 @@ async function api(req, env, ctx, url, origin, user, p) {
   }
   if (p[0] === "addon-order" && req.method === "POST") {
     let key = null, stored = false;
+    const other = !!b.other && !!user.auth_enc;                         // into another Stremio account than the connected one
     if (/^[A-Za-z0-9+/=_-]{20,200}$/.test(b.authKey || "")) key = b.authKey;        // from the page's own code login (kept only with "keep up to date")
     else if (b.code) { key = await linkRead(String(b.code)); if (!key) return json({ pending: true }); }
-    else if (user.auth_enc) {
+    else if (user.auth_enc && !b.other) {
       stored = true; key = await S.authKeyOf(env, user);
       try { await getUser(key); } catch { return json({ needCode: true }); }        // that sign-in has ended: ask for a new code
     }
@@ -477,10 +482,14 @@ async function api(req, env, ctx, url, origin, user, p) {
     try {
       const r = await reorderAddons(key, where, [ADDON_ID, HISTORY_ID], fresh);
       if (r.ok) {
+        // look again: is it really there, and in whose account?
+        const there = await addonCollectionGet(key).catch(() => null), main = `${origin}/${T}/manifest.json`;
+        r.checked = !!there && (there.addons || []).some(a => a.transportUrl === main);
+        r.account = hideMail((await getUser(key).catch(() => ({}))).email);
         user.settings.servedBuild = user.settings.autoBuild = BUILD;
         user.settings.origin = origin; delete user.settings.autoTries;
         // "keep up to date": the account stays connected, so each new version goes into it by itself (and Watched syncs)
-        if (b.keep && !stored) { try { await S.connectHistory(env, user, key); user.settings.autoUpdate = true; r.kept = true; } catch { /* key refused: installed, not kept */ } }
+        if (b.keep && !stored && !other) { try { await S.connectHistory(env, user, key); user.settings.autoUpdate = true; r.kept = true; } catch { /* key refused: installed, not kept */ } }
         await S.saveSettings(env, user).catch(() => {});
       }
       return json(r);
@@ -550,6 +559,8 @@ async function api(req, env, ctx, url, origin, user, p) {
   return json({ error: "not found" }, 404);
 }
 
+// "someone@gmail.com" -> "so•••@gmail.com": enough to know which account it is
+const hideMail = m => { const [a, d] = String(m || "").split("@"); return d ? a.slice(0, 2) + "•••@" + d : ""; };
 // what a title's Mycelium page shows
 async function titleState(env, user, id) {
   const st = (await S.membership(env, user.uid, [id]))[id], r = st.rating || {};
@@ -970,7 +981,7 @@ async function autoUpdate(env, max = 3) {
     if (tries <= 3) try {
       const key = await S.authKeyOf(env, user);
       const current = (await addonCollectionGet(key)).addons || [];
-      const mine = current.find(a => (a.transportUrl || "").includes(`/${user.token}/`) && (a.manifest || {}).id !== SUBS_ID);
+      const mine = current.find(a => [user.token, user.code].some(k => k && (a.transportUrl || "").includes(`/${k}/`)) && (a.manifest || {}).id !== SUBS_ID);
       if (!mine) skipped++;                     // they removed it, or use another copy: leave the account alone
       else {
         const origin = new URL(mine.transportUrl).origin;
