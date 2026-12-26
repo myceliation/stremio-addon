@@ -59,7 +59,7 @@ g("newMg").onclick=async()=>{const n=g("mgName").value.trim();if(!n)return;const
 export function diaryBody({ token }) {
   return `<style>${DIARY_CSS}</style><div class="wrap">
 <h1><img src="/logo.svg" alt="">My film diary</h1>
-<p class="lead">What you watched, what you thought of it, and your own microgenres. It belongs to your Mycelium, and you can take it all out at any time.</p>
+<p class="lead">What you watched, what you thought of it, and your own microgenres. It belongs to your Mycelium, and you can take it all out at any time. <a href="/${token}/guide#rate">How to use it</a></p>
 <section class="card"><label for="q"><b>Log a film or series</b></label>
   <div class="row" style="margin-top:8px"><input type="text" id="q" placeholder="Search by title" style="max-width:420px;margin:0"><button class="btn primary" id="find" type="button">Search</button></div><div id="hits"></div></section>
 <div class="row" id="dtabs" style="margin:18px 0" role="group" aria-label="Sections">${[["diary", "Diary"], ["ratings", "Ratings"], ["reviews", "Reviews"], ["mg", "My microgenres"], ["files", "Import and export"]]
@@ -69,12 +69,14 @@ export function diaryBody({ token }) {
   <p class="note">Make one up, then add titles to it from their Mycelium page (choose 🍄 Mycelium on a title in Stremio, or search above). Each one is in Discover under ✎ Your own genres. Stremio lists a new one after Mycelium's next update there; "Install everything in Stremio" in settings does it at once.</p>
   <div class="row" style="margin-top:10px"><input type="text" id="mgNew" placeholder="Name, for example Swampcore" style="max-width:320px;margin:0"><button class="btn primary" id="mgAdd" type="button">Make it</button></div><div id="mgs"></div></section>
 <section class="card hidden" id="sec-files"><h2>Bring in from Letterboxd</h2>
+  <p class="note"><a href="/${token}/guide#lbin">Step-by-step guide</a></p>
   <p class="note">On Letterboxd: Settings, then Data, then Export your data. Choose the ZIP file it gives you (or the diary, reviews, ratings or watched CSV files from inside it). It is read in your browser; only the titles, dates, ratings, tags and reviews are sent to Mycelium. You can bring in a newer file later: nothing is added twice.</p>
   <input type="file" id="lb" accept=".zip,.csv" multiple style="margin-top:10px" aria-label="Letterboxd export file">
   <label class="chk" style="margin-top:8px"><input type="checkbox" id="lbWins"> Where both have a rating or review, use Letterboxd's (otherwise yours in Mycelium stays)</label>
   <div class="row" style="margin-top:10px"><button class="btn primary" id="lbGo" type="button">Bring it in</button><span class="note" id="lbNote" role="status"></span></div>
   <div class="bar hidden" id="lbBar"><i id="lbFill"></i></div><details class="hidden" id="lbMiss" style="margin-top:8px"><summary class="note"></summary><p class="note"></p></details>
   <h2 style="margin-top:26px">Take out to Letterboxd</h2>
+  <p class="note"><a href="/${token}/guide#lbout">Step-by-step guide</a></p>
   <p class="note">Makes a file with your diary, ratings, tags and reviews. Upload it at <a href="https://letterboxd.com/import/" target="_blank" rel="noopener">letterboxd.com/import</a>. Films only; series are left out. This last step is by hand, because Mycelium has no access to write to Letterboxd.</p>
   <div class="row" style="margin-top:10px"><button class="btn" id="outNew" type="button">What's new since last time</button><button class="btn" id="outAll" type="button">Everything</button><span class="note" id="outNote" role="status"></span></div>
   <h2 style="margin-top:26px">Full copy</h2><p class="note">Everything in your diary, series too, as one file of your own.</p>

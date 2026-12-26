@@ -61,6 +61,8 @@ Mycelium is everything the offline Stremio suite did, now as a hosted Stremio ad
 No torrents and no streams, so it's safe to host publicly and to list in Stremio's
 Community catalog.
 
+Step-by-step help is at https://mycelium.myceliation.workers.dev/guide.
+
 ## Your film diary
 
 Open it from settings, from the 🍄 Mycelium row in Stremio, or at `/diary` after your private link.
@@ -235,7 +237,8 @@ npx wrangler d1 migrations apply mycelium --local
 npx wrangler dev        # local workerd + local D1; secrets go in .dev.vars (TMDB_KEY, AUTH_SECRET, DEV_NO_RATELIMIT=1)
 ```
 
-Tests: `node test/subs.mjs` (subtitles, offline), `node test/subslive.mjs fra` (real titles,
+Tests: `node test/diary.mjs`, `node test/guide.mjs`, `node test/autoupdate.mjs` and
+`node test/subs.mjs` (subtitles) run offline, `node test/subslive.mjs fra` (real titles,
 no server needed), `node test/smoke.mjs` and `node test/subsdev.mjs` (both need `wrangler dev`).
 
 Microgenres live in `src/microgenres.js` (TMDB discover params; keyword ids were resolved

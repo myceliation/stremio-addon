@@ -27,6 +27,8 @@ This part runs locally on your machine. It has no hosted copy: you run your own.
 
 
 > **More about Mycelium, the hosted version**
+> - [How to use Mycelium](https://mycelium.myceliation.workers.dev/guide): short steps for updating, rating,
+>   making microgenres, and moving a diary to and from Letterboxd.
 > - [`worker/`](worker/): **Mycelium** and **Watch History**, two hosted Stremio add-ons (Cloudflare Workers + D1,
 >   free tier, no sign-in) with everything this suite does except torrent streams: Library, Watched, shelves,
 >   named lists, the list importer, ratings, combinable sort/filter dropdowns, streaming-service and discovery rows.

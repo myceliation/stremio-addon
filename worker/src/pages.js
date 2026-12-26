@@ -4,6 +4,7 @@ import { byDropdown } from "./manifest.js";
 import { extractCandidates, parseCsv, csvCandidates } from "./extract.js";
 import { DIARY_CSS, rateBox, rateScript, diaryBody, diaryScript } from "./diarypages.js";
 import { starText } from "./diary.js";
+import { guideBody } from "./guide.js";
 import { SUB_LANGS, SUB_KEYS } from "./subtitles.js";
 
 const subLangOptions = () => '<option value="">None</option>' + Object.entries(SUB_LANGS).sort((a, b) => a[1].localeCompare(b[1])).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("");
@@ -13,7 +14,7 @@ export const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25
 export const HISTORY_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><rect width="256" height="256" rx="56" fill="#1a1a24"/><circle cx="128" cy="128" r="74" fill="none" stroke="#55c88a" stroke-width="16"/><path d="M128 84v48l32 20" stroke="#e8e8f0" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 const TILES = {
-  diary: ["⭐", "My film diary", "#f7c95a"], import: ["📥", "Import a list", "#7c6ef7"], settings: ["⚙", "Settings", "#c96cf7"], lists: ["📋", "Your lists", "#7c9ef7"],
+  guide: ["💡", "How to use Mycelium", "#7c9ef7"], diary: ["⭐", "My film diary", "#f7c95a"], import: ["📥", "Import a list", "#7c6ef7"], settings: ["⚙", "Settings", "#c96cf7"], lists: ["📋", "Your lists", "#7c9ef7"],
   history: ["🕓", "Watch History", "#55c88a"], share: ["❤", "Share", "#f7c95a"], bg: ["", "", "#7c6ef7"],
 };
 export function tileSvg(name) {
@@ -128,7 +129,7 @@ function insideCard() {
 export function configurePage({ origin, providers, regions, microgenres, token = "" }) {
   const body = `<div class="wrap">
 <h1><img src="/logo.svg" alt="">Mycelium</h1>
-<p class="lead">Your library, your own lists, watched and shelves, living inside Stremio, with Stremio's own Like and Love buttons feeding Loved and Liked. Paste or link any Letterboxd, IMDb, TMDB or Wikipedia list and it's scraped into whichever list you choose. Plus streaming-service rows, an honest Popular and In cinemas, ${MG_COUNT().all.toLocaleString("en")} microgenres and a genre mixer in search.</p>
+<p class="lead">Your library, your own lists, watched and shelves, living inside Stremio, with Stremio's own Like and Love buttons feeding Loved and Liked. Paste or link any Letterboxd, IMDb, TMDB or Wikipedia list and it's scraped into whichever list you choose. Plus streaming-service rows, an honest Popular and In cinemas, ${MG_COUNT().all.toLocaleString("en")} microgenres and a genre mixer in search. <a href="/${token ? token + "/" : ""}guide">How to use Mycelium</a></p>
 <p class="note hidden" id="usage" title="A copy counts when Stremio opens a row, title page or subtitle from it. Mycelium notes only the last day each copy was used."></p>
 
 <section class="card" id="signin">
@@ -165,7 +166,7 @@ ${insideCard()}
   <section class="card">
     <h2>Your film diary</h2>
     <p class="note">Rate in half stars, write reviews, keep a diary of what you watched, and make your own microgenres by hand. In Stremio, open a title and choose 🍄 Mycelium to rate it; your rating and review then show at the top of its page. You can bring in a Letterboxd export and take yours out again.</p>
-    <div class="row" style="margin-top:10px"><a class="btn primary" id="diaryLink">Open my film diary</a></div>
+    <div class="row" style="margin-top:10px"><a class="btn primary" id="diaryLink">Open my film diary</a> <a class="btn" href="/${token ? token + "/" : ""}guide#lbin">How to bring in Letterboxd</a></div>
     <label class="chk" style="margin-top:10px"><input type="checkbox" id="shareReviews"> Show my reviews, with their ratings, on my share page</label>
   </section>
 
@@ -412,13 +413,13 @@ if(token)load();
 export function importPage({ origin, token }) {
   const body = `<div class="wrap" style="max-width:980px">
 <h1><img src="/logo.svg" alt="">Import a list</h1>
-<p class="lead">Paste a whole page (Ctrl+A, Ctrl+C on a Letterboxd, IMDb, TMDB or Wikipedia list), drop in a link, or upload an IMDb or Letterboxd CSV. Mycelium finds every title, shows you the matches, and adds the ones you keep to the list you pick.</p>
+<p class="lead">Paste a whole page (Ctrl+A, Ctrl+C on a Letterboxd, IMDb, TMDB or Wikipedia list), drop in a link, or upload an IMDb or Letterboxd CSV. Mycelium finds every title, shows you the matches, and adds the ones you keep to the list you pick. <a href="/${token}/guide#lists">How it works</a></p>
 <section class="card">
   <div class="tabs" id="tabs"><button class="btn" data-t="paste" aria-pressed="true" type="button">Paste text</button><button class="btn" data-t="url" aria-pressed="false" type="button">Link</button><button class="btn" data-t="csv" aria-pressed="false" type="button">CSV file</button></div>
   <div data-p="paste"><textarea id="text" rows="10" placeholder="Paste anything: a list page, titles one per line, IMDb or Letterboxd links…"></textarea><p class="note" id="pasteCount"></p></div>
   <div data-p="url" class="hidden"><input type="text" id="url" placeholder="https://letterboxd.com/…/list/…   ·   https://en.wikipedia.org/wiki/Category:…   ·   https://www.themoviedb.org/list/…">
     <p class="note" style="margin-top:6px">Letterboxd lists, watchlists and /films/ pages; TMDB lists, collections, keywords, people and companies; Wikipedia list articles and categories; most other pages that mention films. IMDb usually blocks servers, so paste IMDb pages instead.</p></div>
-  <div data-p="csv" class="hidden"><input type="file" id="csv" accept=".csv,text/csv"><p class="note" style="margin-top:6px">IMDb exports (list, watchlist, ratings) and Letterboxd exports (watched, watchlist, ratings, diary). Star ratings in the file aren't used: Mycelium follows Stremio's Like and Love instead.</p></div>
+  <div data-p="csv" class="hidden"><input type="file" id="csv" accept=".csv,text/csv"><p class="note" style="margin-top:6px">IMDb exports (list, watchlist, ratings) and Letterboxd exports (watched, watchlist, ratings, diary). Star ratings in the file are kept in your film diary. To bring in a whole Letterboxd diary with dates and reviews, use <a href="/${token}/diary">your film diary</a> instead.</p></div>
   <div class="row" style="margin-top:14px">
     <label for="target">Add to</label><select id="target" style="width:auto"></select>
     <input type="text" id="newName" placeholder="Name for the new list" class="hidden" style="max-width:260px">
@@ -502,6 +503,7 @@ $("commit").onclick=async()=>{const idxs=rows.filter(r=>r.sel).map(r=>r.idx);if(
   return page("Import a list · Mycelium", body, script);
 }
 
+export const guideHtml = ({ token = "" }) => page("How to use Mycelium", guideBody({ token }));
 export const diaryHtml = ({ token }) => page("My film diary · Mycelium", diaryBody({ token }), diaryScript({ token, js, common: COMMON_JS }));
 
 export function actPage({ origin, token, type, id, meta, state, shelves, lists, entries = [], shareOn = false }) {

@@ -14,7 +14,7 @@ import { pagedCatalog, newBudget, toMeta, imdbMap, tmdb, titleInfo } from "./tmd
 import * as S from "./store.js";
 import * as I from "./importer.js";
 import { getUser, linkCreate, linkRead, datastoreMeta, datastorePut, libraryItem, reorderAddons, addonCollectionGet } from "./stremio.js";
-import { configurePage, importPage, actPage, sharePage, diaryHtml, historySetupPage, markPage, untaggedPage, LOGO_SVG, HISTORY_SVG, tileSvg } from "./pages.js";
+import { configurePage, importPage, actPage, sharePage, diaryHtml, guideHtml, historySetupPage, markPage, untaggedPage, LOGO_SVG, HISTORY_SVG, tileSvg } from "./pages.js";
 import { PROVIDERS, REGIONS, normalizeProviders, MOVIE_GENRES, TV_GENRES } from "./providers.js";
 import { MICROGENRES, MG_BY_ID, matchMicrogenres, mgString, mgCurrent, familyOf, FAMILIES, mgByName } from "./microgenres.js";
 import UI_PLUGIN from "./uiplugin.js";
@@ -61,6 +61,7 @@ async function route(req, env, ctx, url, origin, p) {
   // ── public ────────────────────────────────────────────────────────────────
   if (p.length === 0) return Response.redirect(origin + "/configure", 302);
   if (p[0] === "logo.svg") return new Response(LOGO_SVG, { headers: { "content-type": "image/svg+xml", "cache-control": "max-age=86400", ...CORS } });
+  if (p[0] === "guide") return html(guideHtml({}));
   if (p[0] === "configure") return html(configurePage(pageOpts(origin)));
   if (p[0] === "ui") return ui(req, url);
   if (p[0] === "history.svg") return new Response(HISTORY_SVG, { headers: { "content-type": "image/svg+xml", "cache-control": "max-age=86400", ...CORS } });
@@ -260,6 +261,7 @@ async function route(req, env, ctx, url, origin, p) {
     }] }, 200, { "cache-control": "no-store" });
   }
 
+  if (p[1] === "guide") return html(guideHtml({ token: T }));
   if (p[1] === "diary") return html(diaryHtml({ token: T }));
   if (p[1] === "act") {
     const type = p[2] === "series" ? "series" : "movie", id = p[3];
@@ -613,7 +615,7 @@ async function catalog(env, user, type, id, extra) {
   if (id === "director" || id === "actor") return (await isTitle(env, extra.search, "movie")) ? [] : people(env, id, extra.search, skip);
   // the 🍄 Mycelium row: import, settings, your lists, then one tile per microgenre family (opens it in Discover)
   if (id === "tools") return skip ? [] : [...(user.settings.servedBuild !== BUILD ? ["myc:tool:update"] : []),
-    ...["diary", "import", "settings", "lists"].map(k => "myc:tool:" + k), ...FAMILIES.map(([f]) => "myc:fam:" + f)]
+    ...["diary", "import", "settings", "lists", "guide"].map(k => "myc:tool:" + k), ...FAMILIES.map(([f]) => "myc:fam:" + f)]
     .map(k => tileMeta(env.ORIGIN, user, k)).filter(Boolean);
   if (id === "import") {
     const m = (extra.search || "").match(/https?:\/\/\S+/);
@@ -806,6 +808,8 @@ function tile(origin, T, user, id) {
   const base = `${origin}/${T}`;
   if (id === "myc:tool:diary") return { name: "My film diary", poster: `${origin}/tile/diary.svg`, action: "Open my diary",
     url: `${base}/diary`, description: "What you watched and when, your ratings and reviews, and your own microgenres. Bring in a Letterboxd export, or take yours out." };
+  if (id === "myc:tool:guide") return { name: "How to use Mycelium", poster: `${origin}/tile/guide.svg`, action: "Open the guide",
+    url: `${base}/guide`, description: "Short steps: updating, rating and reviewing, your own microgenres, bringing in Letterboxd and sending your diary there." };
   if (id === "myc:tool:import") return { name: "Import a list", poster: `${origin}/tile/import.svg`, action: "Open the list importer",
     url: `${base}/import`, description: "Paste a Letterboxd, IMDb, TMDB or Wikipedia list (or any page that mentions films) and add it to your Library, Watched, a shelf or one of your lists.\n\nTip: paste a list link straight into Stremio's search and an import tile appears." };
   if (id === "myc:tool:update") return { name: "Update Mycelium", poster: `${origin}/tile/settings.svg`, action: "Open the update button",
