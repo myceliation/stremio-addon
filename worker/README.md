@@ -61,6 +61,24 @@ Mycelium is everything the offline Stremio suite did, now as a hosted Stremio ad
 No torrents and no streams, so it's safe to host publicly and to list in Stremio's
 Community catalog.
 
+## Your film diary
+
+Open it from settings, from the 🍄 Mycelium row in Stremio, or at `/diary` after your private link.
+
+- **Ratings and reviews:** half stars, a review, a spoiler mark, tags, and the days you watched a
+  title. To rate something in Stremio, open the title and choose 🍄 Mycelium in the list of streams.
+- **In Stremio:** your rating, the last day you watched the title and the start of your review are at
+  the top of the title's page. Stremio takes that page from the add-on that is highest in your list,
+  so Mycelium must be above Cinemeta. After your first rating, a "My ratings" row can be filtered by
+  stars, genre and year.
+- **Your own microgenres:** make one, then add titles to it by hand. They are in Discover under
+  "Your own genres".
+- **Letterboxd:** choose the ZIP file from Letterboxd's data export to bring in your diary, ratings,
+  tags and reviews. To go the other way, download a file (everything, or only what is new) and upload
+  it at letterboxd.com/import. Mycelium does not connect to a Letterboxd account.
+- **Private by default:** only you see your ratings and reviews. A setting puts your reviews on your
+  share page. You can download the whole diary as one file.
+
 ## Mycelium Subtitles (optional, separate add-on)
 
 Mycelium Subtitles is its own add-on. It is off, and not installed, until you turn it on; Mycelium

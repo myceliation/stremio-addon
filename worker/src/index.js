@@ -7,13 +7,14 @@ import { BUILDERS, genreId, COUNTRIES_BY_NAME, WIDE_COUNTRIES } from "./catalogs
 import { ITEM_META } from "./itemmeta.js";
 import { syncAwards, awardItems } from "./awardsync.js";
 import { favourites, dailyFavourites } from "./favourites.js";
+import * as D from "./diary.js";
 import { AWARD_LISTS } from "./awards.js";
 const AWARD_IDS = new Set(AWARD_LISTS.map(a => a.id));
 import { pagedCatalog, newBudget, toMeta, imdbMap, tmdb, titleInfo } from "./tmdb.js";
 import * as S from "./store.js";
 import * as I from "./importer.js";
 import { getUser, linkCreate, linkRead, datastoreMeta, datastorePut, libraryItem, reorderAddons, addonCollectionGet } from "./stremio.js";
-import { configurePage, importPage, actPage, sharePage, historySetupPage, markPage, untaggedPage, LOGO_SVG, HISTORY_SVG, tileSvg } from "./pages.js";
+import { configurePage, importPage, actPage, sharePage, diaryHtml, historySetupPage, markPage, untaggedPage, LOGO_SVG, HISTORY_SVG, tileSvg } from "./pages.js";
 import { PROVIDERS, REGIONS, normalizeProviders, MOVIE_GENRES, TV_GENRES } from "./providers.js";
 import { MICROGENRES, MG_BY_ID, matchMicrogenres, mgString, mgCurrent, familyOf, FAMILIES, mgByName } from "./microgenres.js";
 import UI_PLUGIN from "./uiplugin.js";
@@ -156,7 +157,7 @@ async function route(req, env, ctx, url, origin, p) {
     if (p[3] === "manifest.json") {
       const m = p[1] === "services" ? packManifest(user, origin, await S.getLists(env, user.uid), +p[2])
         : /^microgenres\d?$/.test(p[1]) ? microgenresManifest(user, origin, p[2], +p[1].slice(11) || 1)
-        : p[1] === "sides" ? sidesManifest(user, origin, p[2]) : allServicesManifest(user, origin, p[2]);
+        : p[1] === "sides" ? sidesManifest(user, origin, p[2]) : allServicesManifest(user, origin, p[2], await S.getLists(env, user.uid));
       return m ? json(tvSafe(user, m), 200, { "cache-control": "max-age=60" }) : json({ error: "no such pack" }, 404);
     }
     if (p[3] === "catalog") {
@@ -226,7 +227,10 @@ async function route(req, env, ctx, url, origin, p) {
         url: sideShown(m) ? `stremio:///discover/${encodeURIComponent(`${origin}/${T}/sides/${m.type}/manifest.json`)}/${m.type}/war.${m.side}?genre=${encodeURIComponent(SIDE_ALL)}`
           : `stremio:///discover/${encodeURIComponent(`${origin}/${T}/${mgPartPath(m.type, familyOf(m))}/${m.type}/manifest.json`)}/${m.type}/mgf.${familyOf(m)}?genre=${encodeURIComponent(m.name)}` }))];
     } catch { /* the page without microgenres */ }
-    return json({ meta }, 200, { "cache-control": "max-age=3600" });
+    // your own rating, review and microgenres come first
+    const mine = await D.mineLines(env, user.uid, id).catch(() => "");
+    if (mine) meta.description = `${mine}\n\n${meta.description || ""}`.trim();
+    return json({ meta }, 200, { "cache-control": mine ? "max-age=60" : "max-age=600" });
   }
 
   if (p[1] === "meta") {
@@ -251,17 +255,18 @@ async function route(req, env, ctx, url, origin, p) {
       : (S.SHELVES.find(s => s.key === l) || {}).icon + " " + (S.SHELVES.find(s => s.key === l) || {}).label);
     return json({ streams: [{
       name: "🍄 Mycelium",
-      title: [names.join("  ") || "Not in your lists", "Tap to add or shelve"].filter(Boolean).join("\n"),
+      title: [st.rating ? "You: " + (D.starText(st.rating.s) || "reviewed") : "", names.join("  ") || "Not in your lists", "Tap to rate, review, add or shelve"].filter(Boolean).join("\n"),
       externalUrl: `${origin}/${T}/act/${type}/${id}`,
     }] }, 200, { "cache-control": "no-store" });
   }
 
+  if (p[1] === "diary") return html(diaryHtml({ token: T }));
   if (p[1] === "act") {
     const type = p[2] === "series" ? "series" : "movie", id = p[3];
     if (!/^tt\d+$/.test(id || "")) return json({ error: "bad id" }, 400);
     const meta = await S.ensureTitle(env, type, id);
     const st = (await S.membership(env, user.uid, [id]))[id];
-    return html(actPage({ origin, token: T, type, id, meta, state: st, shelves: S.SHELVES, lists: await S.getLists(env, user.uid) }));
+    return html(actPage({ origin, token: T, type, id, meta, state: st, entries: await D.entriesOf(env, user.uid, id), shareOn: !!user.settings.shareReviews, shelves: S.SHELVES, lists: await S.getLists(env, user.uid) }));
   }
 
   if (p[1] === "api") return api(req, env, ctx, url, origin, user, p.slice(2));
@@ -296,7 +301,7 @@ async function api(req, env, ctx, url, origin, user, p) {
   }
   if (p[0] === "settings") {
     if (req.method === "POST") {
-      const keep = ["mgTop", "mgAll", "histV", "batches", "origin", "servedBuild", "autoBuild", "homeServices", "homeServicesFor"];
+      const keep = ["mgTop", "mgAll", "histV", "batches", "origin", "servedBuild", "autoBuild", "homeServices", "homeServicesFor", "hasRatings", "lbOut"];
       const hadSubs = subsOn(user);
       user.settings = { ...sanitizeSettings(b, user.settings), ...Object.fromEntries(keep.map(k => [k, user.settings[k]])) };
       // the subtitles add-on was turned on or off: accounts kept up to date get it (or lose it) at the next update check
@@ -312,10 +317,15 @@ async function api(req, env, ctx, url, origin, user, p) {
   }
 
   if (p[0] === "lists") {
-    if (!p[1] && req.method === "POST") return json(await S.createList(env, user.uid, b.name || "Untitled list"));
+    if (!p[1] && req.method === "POST") {
+      const l = await S.createList(env, user.uid, b.name || "Untitled list", !!b.mg);
+      if (b.mg && user.settings.autoBuild) { user.settings.autoBuild = "changed"; await S.saveSettings(env, user); }   // Stremio hears of it at the next update
+      return json(l);
+    }
     if (p[1] && p[2] === "delete" && req.method === "POST") { await S.deleteList(env, user.uid, p[1]); return json({ ok: true }); }
     if (p[1] && req.method === "POST") { await S.updateList(env, user.uid, p[1], b); return json({ ok: true }); }
-    return json(await S.getLists(env, user.uid));
+    const n = await S.listCounts(env, user.uid);
+    return json((await S.getLists(env, user.uid)).map(l => { const c = n["l:" + l.lid] || {}; return { ...l, n: (c.movie || 0) + (c.series || 0) }; }));
   }
 
   if (p[0] === "state") {
@@ -338,9 +348,38 @@ async function api(req, env, ctx, url, origin, user, p) {
   if (p[0] === "rate" && req.method === "POST") {
     if (!/^tt\d+$/.test(b.id || "")) return json({ error: "bad id" }, 400);
     const type = b.type === "series" ? "series" : "movie";
-    if (b.stars) await S.ensureTitle(env, type, b.id);
-    await S.rate(env, user.uid, b.id, type, b.stars, b.review);
-    return json((await S.membership(env, user.uid, [b.id]))[b.id]);
+    if (b.stars || b.review) await S.ensureTitle(env, type, b.id);
+    await D.setRating(env, user.uid, b.id, type, b);
+    await firstRating(env, user);
+    return json(await titleState(env, user, b.id));
+  }
+
+  // ── the film diary (src/diary.js) ──────────────────────────────────────────
+  if (p[0] === "diary") {
+    if (req.method !== "POST") {
+      if (p[1] !== "stats") return json(await D.diaryPage(env, user.uid, Math.max(0, +url.searchParams.get("offset") | 0)));
+      await firstRating(env, user);
+      return json(await D.stats(env, user.uid));
+    }
+    if (p[1] === "import") { const r = await D.importRows(env, user.uid, b); await firstRating(env, user); return json(r); }
+    if (p[1] === "letterboxd") {
+      const at = Date.now(), files = await D.letterboxdFiles(env, user.uid, b.all ? 0 : +user.settings.lbOut || 0);
+      if (files.length) { user.settings.lbOut = at; await S.saveSettings(env, user); }
+      return json({ files });
+    }
+    const type = b.type === "series" ? "series" : "movie";
+    if (!/^tt\d+$/.test(b.id || "")) return json({ error: "bad id" }, 400);
+    if (p[1] === "remove") { await D.removeEntry(env, user.uid, b.id, String(b.day || "")); return json(await titleState(env, user, b.id)); }
+    await S.ensureTitle(env, type, b.id);
+    const r = await D.saveEntry(env, user.uid, b.id, type, b);
+    if (r.error) return json(r, 400);
+    await S.mirrorToStremio(env, user, "watched", b.id, type, true);
+    await firstRating(env, user);
+    return json(await titleState(env, user, b.id));
+  }
+  if (p[0] === "ratings") {
+    const q = url.searchParams;
+    return json(await D.ratingsPage(env, user.uid, { offset: Math.max(0, +q.get("offset") | 0), sort: q.get("sort"), reviews: !!q.get("reviews"), stars: +q.get("stars") || 0 }));
   }
 
   // ── list scraping ──────────────────────────────────────────────────────────
@@ -360,7 +399,9 @@ async function api(req, env, ctx, url, origin, user, p) {
     if (p[2] === "commit" && req.method === "POST") {
       const target = b.target || job.target;
       if (!S.isListKey(target) && target !== "rated") return json({ error: "bad target" }, 400);
-      return json(await I.commit(env, job, user.uid, b.idxs || [], target));
+      const done = await I.commit(env, job, user.uid, b.idxs || [], target);
+      if (done.rated) await firstRating(env, user);
+      return json(done);
     }
     return json(await I.progress(env, job));
   }
@@ -410,7 +451,7 @@ async function api(req, env, ctx, url, origin, user, p) {
     const code = String(b.share || "").trim().replace(/^.*\/u\//, "").replace(/[/?#].*$/, "");
     const from = /^[A-Za-z0-9_-]{6,40}$/.test(code) ? await S.userByShare(env, code) : null;
     if (!from || from.uid === user.uid) return json({ ok: false, error: "No Mycelium user has that share link." });
-    const KEEP = ["origin", "servedBuild", "autoBuild", "displayName", "mgTop", "mgAll", "histV", "batches", "homeServicesFor", "countFavs"];
+    const KEEP = ["origin", "servedBuild", "autoBuild", "displayName", "mgTop", "mgAll", "histV", "batches", "homeServicesFor", "countFavs", "shareReviews", "hasRatings", "lbOut"];
     const mine = Object.fromEntries(KEEP.filter(k => k in user.settings).map(k => [k, user.settings[k]]));
     const mySubs = user.settings.subs;
     user.settings = { ...structuredClone(from.settings), ...mine };
@@ -484,6 +525,8 @@ async function api(req, env, ctx, url, origin, user, p) {
     return json({ pushed: fresh.length, scanned: r.results.length, next: r.results.length === 200 ? offset + 200 : null });
   }
 
+  if (p[0] === "export" && url.searchParams.get("format") === "diary") return new Response(JSON.stringify(await D.backup(env, user.uid), null, 1),
+    { headers: { "content-type": "application/json; charset=utf-8", "content-disposition": 'attachment; filename="mycelium-diary.json"', ...CORS } });
   if (p[0] === "export") {
     const list = url.searchParams.get("list") || "library";
     // JSON with genres, language and your stars: used by check_mycelium.py to compare against the offline tool
@@ -505,6 +548,20 @@ async function api(req, env, ctx, url, origin, user, p) {
   return json({ error: "not found" }, 404);
 }
 
+// what a title's Mycelium page shows
+async function titleState(env, user, id) {
+  const st = (await S.membership(env, user.uid, [id]))[id], r = st.rating || {};
+  return { ...st, mine: { s: r.s || 0, r: r.r || "", sp: r.sp || 0 }, entries: await D.entriesOf(env, user.uid, id) };
+}
+// the first rating gives the account its "My ratings" row; accounts kept up to date get it at the next update
+async function firstRating(env, user) {
+  if (user.settings.hasRatings) return;
+  if (!await env.DB.prepare("SELECT 1 FROM ratings WHERE uid=? LIMIT 1").bind(user.uid).first()) return;
+  user.settings.hasRatings = true;
+  if (user.settings.autoBuild) user.settings.autoBuild = "changed";
+  await S.saveSettings(env, user);
+}
+
 function sanitizeSettings(s, old = {}) {
   const out = S.mergeSettings(s);
   out.regions = [...new Set((s.regions || [s.region || "US"]).filter(r => /^[A-Z]{2}$/.test(r)))].slice(0, 200);
@@ -522,6 +579,7 @@ function sanitizeSettings(s, old = {}) {
   out.autoUpdate = s.autoUpdate !== false;
   out.plainNames = !!s.plainNames;
   out.countFavs = s.countFavs !== false;
+  out.shareReviews = !!s.shareReviews;
   out.subs = cleanSubs(s.subs, old.subs);
   return out;
 }
@@ -550,17 +608,23 @@ async function catalog(env, user, type, id, extra) {
     try { await S.refreshHistory(env, user); } catch { /* show the cached copy */ }
     return S.historyPage(env, user, type, extra.genre, skip);
   }
-  if (id === "rated") return [];            // star ratings are gone (Stremio's Like / Love replace them); old installs see an empty row
+  if (id === "rated") return D.ratedRow(env, user.uid, type, extra, skip);
   if (id === "titles") return titleSearch(env, type, extra.search, skip);
   if (id === "director" || id === "actor") return (await isTitle(env, extra.search, "movie")) ? [] : people(env, id, extra.search, skip);
   // the 🍄 Mycelium row: import, settings, your lists, then one tile per microgenre family (opens it in Discover)
   if (id === "tools") return skip ? [] : [...(user.settings.servedBuild !== BUILD ? ["myc:tool:update"] : []),
-    ...["import", "settings", "lists"].map(k => "myc:tool:" + k), ...FAMILIES.map(([f]) => "myc:fam:" + f)]
+    ...["diary", "import", "settings", "lists"].map(k => "myc:tool:" + k), ...FAMILIES.map(([f]) => "myc:fam:" + f)]
     .map(k => tileMeta(env.ORIGIN, user, k)).filter(Boolean);
   if (id === "import") {
     const m = (extra.search || "").match(/https?:\/\/\S+/);
     if (!m || skip) return [];
     return [tileMeta(env.ORIGIN, user, "myc:import:" + b64u(m[0]))];
+  }
+
+  // one of your own microgenres that you fill by hand
+  if (id === "mgf.mine" && extra.microgenre) {
+    const own = (await S.getLists(env, user.uid)).find(l => l.mg && l.name === extra.microgenre);
+    if (own) return S.listPage(env, user, "l:" + own.lid, type, { skip });
   }
 
   const budget = newBudget();
@@ -730,7 +794,8 @@ async function share(env, origin, p) {
   }
   const loved = [...await S.listPage(env, owner, "loved", "movie", { limit: 200 }), ...await S.listPage(env, owner, "loved", "series", { limit: 200 })];
   const watched = [...await S.listPage(env, owner, "watched", "movie", { limit: 200 }), ...await S.listPage(env, owner, "watched", "series", { limit: 100 })];
-  return html(sharePage({ origin, share: p[1], who, watched, loved }));
+  const reviews = owner.settings.shareReviews ? await D.ratingsPage(env, owner.uid, { reviews: true }) : [];
+  return html(sharePage({ origin, share: p[1], who, watched, loved, reviews }));
 }
 
 // ── Mycelium tiles: things you can open from inside Stremio ─────────────────
@@ -739,6 +804,8 @@ const unb64u = s => decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(
 
 function tile(origin, T, user, id) {
   const base = `${origin}/${T}`;
+  if (id === "myc:tool:diary") return { name: "My film diary", poster: `${origin}/tile/diary.svg`, action: "Open my diary",
+    url: `${base}/diary`, description: "What you watched and when, your ratings and reviews, and your own microgenres. Bring in a Letterboxd export, or take yours out." };
   if (id === "myc:tool:import") return { name: "Import a list", poster: `${origin}/tile/import.svg`, action: "Open the list importer",
     url: `${base}/import`, description: "Paste a Letterboxd, IMDb, TMDB or Wikipedia list (or any page that mentions films) and add it to your Library, Watched, a shelf or one of your lists.\n\nTip: paste a list link straight into Stremio's search and an import tile appears." };
   if (id === "myc:tool:update") return { name: "Update Mycelium", poster: `${origin}/tile/settings.svg`, action: "Open the update button",
@@ -853,7 +920,7 @@ async function freshAddons(env, user, origin) {
                   ...(user.settings.rows.historyAddon ? { [`${origin}/${T}/history/manifest.json`]: historyManifest(user, origin) } : {}) };
   if (user.settings.rows.library) for (const t of ["movie", "series"]) for (let i = 1; i <= libPartCount(user, t); i++) fresh[`${origin}/${T}/library${i > 1 ? i : ""}/${t}/manifest.json`] = libraryManifest(user, origin, t, i);
   // Discover's order: Library, ✎ your own genres + streaming & TV, the microgenre families, wars last
-  for (const t of ["movie", "series"]) fresh[`${origin}/${T}/allservices/${t}/manifest.json`] = allServicesManifest(user, origin, t);
+  for (const t of ["movie", "series"]) fresh[`${origin}/${T}/allservices/${t}/manifest.json`] = allServicesManifest(user, origin, t, lists);
   for (const t of ["movie", "series"]) for (let i = 1; i <= mgPartCount(t); i++) fresh[`${origin}/${T}/microgenres${i > 1 ? i : ""}/${t}/manifest.json`] = microgenresManifest(user, origin, t, i);
   for (const t of ["movie", "series"]) fresh[`${origin}/${T}/sides/${t}/manifest.json`] = sidesManifest(user, origin, t);
   servicePacks(user, origin, lists).forEach((_, i) => { fresh[`${origin}/${T}/services/${i + 1}/manifest.json`] = packManifest(user, origin, lists, i + 1); });

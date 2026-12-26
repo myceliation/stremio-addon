@@ -41,7 +41,7 @@ export const DEFAULT_SETTINGS = {
   regions: ["US"],            // first one is home; rows can switch between them
   displayName: "",
   rows: { library: true, history: true, loved: true, waiting: true, rewatch: true, rated: false,
-          forYou: true, popular: true, cinema: true, digital: true, gems: true, favs: true, browse: true, people: false, tools: true,
+          forYou: true, popular: true, cinema: true, digital: true, gems: true, favs: true, stars: true, browse: true, people: false, tools: true,
           historyAddon: false },   // the separate Watch History add-on: Stremio now shows what you've watched itself
   providers: [{ id: "8|175", name: "Netflix" }, { id: "1899|384|1825", name: "Max" }, { id: "258", name: "Criterion Channel" }],
   microgenres: [],            // Home rows for single microgenres: none until you pick some (they're all in Discover anyway)
@@ -51,6 +51,7 @@ export const DEFAULT_SETTINGS = {
   shelveButton: true,
   subs: { on: false, langs: [], per: 4 },   // the separate Mycelium Subtitles add-on: off until you turn it on
   mgLinks: true,
+  shareReviews: false,        // your ratings and reviews on your share page
   countFavs: true,            // count what you loved and liked in the users' favourites row (totals only)
   plainNames: false,          // true: row names without emoji, for Samsung and LG TV apps
   autoUpdate: true,           // with Stremio connected: new versions of Mycelium's add-ons are put in your account by themselves
@@ -110,7 +111,7 @@ export const saveSettings = (env, user) =>
 
 export async function deleteUser(env, user) {
   await db(env).prepare("DELETE FROM job_rows WHERE job IN (SELECT id FROM jobs WHERE uid=?)").bind(user.uid).run();   // while the jobs still say whose they are
-  await db(env).batch(["items", "lists", "ratings", "history", "jobs", "users"].map(t =>
+  await db(env).batch(["items", "lists", "ratings", "diary", "history", "jobs", "users"].map(t =>
     db(env).prepare(`DELETE FROM ${t} WHERE uid=?`).bind(user.uid)));
 }
 
@@ -140,7 +141,7 @@ export async function ensureTitle(env, type, id) {
 }
 
 // ── memberships (library, watched, shelves, named lists) ─────────────────────
-async function bump(env, uid) { await cachePut("ver:" + uid, now(), 86400); }
+export async function bump(env, uid) { await cachePut("ver:" + uid, now(), 86400); }
 export async function version(uid) { return (await cacheGet("ver:" + uid)) || 0; }
 
 export async function setMember(env, uid, list, id, type, on) {
@@ -167,10 +168,10 @@ export async function membership(env, uid, ids) {
   const ph = ids.map(() => "?").join(",");
   const [mem, rat] = await db(env).batch([
     db(env).prepare(`SELECT id, list FROM items WHERE uid=? AND id IN (${ph})`).bind(uid, ...ids),
-    db(env).prepare(`SELECT id, stars, review FROM ratings WHERE uid=? AND id IN (${ph})`).bind(uid, ...ids),
+    db(env).prepare(`SELECT id, stars, review, spoiler FROM ratings WHERE uid=? AND id IN (${ph})`).bind(uid, ...ids),
   ]);
   for (const r of mem.results) out[r.id].lists.push(r.list);
-  for (const r of rat.results) out[r.id].rating = { s: r.stars, r: r.review || "" };
+  for (const r of rat.results) out[r.id].rating = { s: r.stars, r: r.review || "", sp: r.spoiler };
   for (const v of Object.values(out)) v.shelves = v.lists.filter(l => SHELF_KEYS.includes(l));
   return out;
 }
@@ -353,13 +354,14 @@ export async function listCounts(env, uid) {
 
 // ── named lists ──────────────────────────────────────────────────────────────
 export async function getLists(env, uid) {
-  return (await db(env).prepare("SELECT lid, name, row, created FROM lists WHERE uid=? ORDER BY created").bind(uid).all()).results;
+  return (await db(env).prepare("SELECT lid, name, row, mg, created FROM lists WHERE uid=? ORDER BY created").bind(uid).all()).results;
 }
-export async function createList(env, uid, name) {
+/** mg: one of your own microgenres. It is in Discover under Your own genres, so it gets no Home row unless you ask. */
+export async function createList(env, uid, name, mg = false) {
   const lid = randomId(6).replace(/[^A-Za-z0-9]/g, "x");
-  await db(env).prepare("INSERT INTO lists (uid, lid, name, row, created) VALUES (?,?,?,1,?)").bind(uid, lid, String(name).slice(0, 80), now()).run();
+  await db(env).prepare("INSERT INTO lists (uid, lid, name, row, mg, created) VALUES (?,?,?,?,?,?)").bind(uid, lid, String(name).slice(0, 80), mg ? 0 : 1, mg ? 1 : 0, now()).run();
   await bump(env, uid);
-  return { lid, name };
+  return { lid, name, mg };
 }
 export async function updateList(env, uid, lid, { name, row }) {
   if (name != null) await db(env).prepare("UPDATE lists SET name=? WHERE uid=? AND lid=?").bind(String(name).slice(0, 80), uid, lid).run();
@@ -374,25 +376,11 @@ export async function deleteList(env, uid, lid) {
 }
 
 // ── ratings ──────────────────────────────────────────────────────────────────
-export async function rate(env, uid, id, type, stars, review) {
-  if (!stars) await db(env).prepare("DELETE FROM ratings WHERE uid=? AND id=?").bind(uid, id).run();
-  else await db(env).prepare(`INSERT INTO ratings (uid, id, type, stars, review, rated) VALUES (?,?,?,?,?,?)
-       ON CONFLICT(uid, id) DO UPDATE SET stars=excluded.stars, review=excluded.review, rated=excluded.rated`)
-    .bind(uid, id, type, Math.max(1, Math.min(5, +stars)), String(review || "").slice(0, 2000), now()).run();
-  await bump(env, uid);
-}
 export async function rateMany(env, uid, rows) {    // [{id, type, stars, review?, rated?}]
   return insertMany(env, "ratings", ["uid", "id", "type", "stars", "review", "rated"],
     rows.filter(r => /^tt\d+$/.test(r.id) && r.stars).map(r => [uid, r.id, r.type === "series" ? "series" : "movie",
-      Math.max(1, Math.min(5, Math.round(r.stars))), r.review || null, r.rated || now()]),
+      Math.max(0.5, Math.min(5, Math.round(r.stars * 2) / 2)), r.review || null, r.rated || now()]),
     "ON CONFLICT(uid, id) DO UPDATE SET stars=excluded.stars, review=COALESCE(excluded.review, ratings.review)");
-}
-export async function ratedPage(env, uid, type, minStars, skip) {
-  const r = await db(env).prepare(`SELECT r.id, r.stars, r.review, t.name, t.year, t.poster FROM ratings r
-      LEFT JOIN titles t ON t.id=r.id WHERE r.uid=? AND r.type=? AND r.stars>=? ORDER BY r.stars DESC, r.rated DESC LIMIT 100 OFFSET ?`)
-    .bind(uid, type, minStars, skip).all();
-  return r.results.map(x => ({ id: x.id, type, name: x.name || x.id, poster: x.poster || undefined, posterShape: "poster",
-    releaseInfo: "★".repeat(x.stars) + (x.year ? "  " + x.year : ""), description: x.review || undefined }));
 }
 
 // ── history (optional connection to the user's Stremio account) ──────────────

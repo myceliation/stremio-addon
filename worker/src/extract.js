@@ -112,9 +112,9 @@ export function csvCandidates(text) {
   for (const r of rows) {
     const tt = (r.Const || r.URL || r["Letterboxd URI"] || "").match(/tt\d{7,9}/);
     let stars = null;
-    if (r["Your Rating"]) stars = Math.round(+r["Your Rating"] / 2);           // IMDb 1–10
-    else if (r.Rating && !isNaN(+r.Rating)) stars = Math.round(+r.Rating);     // Letterboxd 0.5–5
-    if (stars !== null) stars = Math.max(1, Math.min(5, stars || 1));
+    if (r["Your Rating"]) stars = Math.round(+r["Your Rating"]) / 2;           // IMDb 1–10
+    else if (r.Rating && !isNaN(+r.Rating)) stars = Math.round(+r.Rating * 2) / 2;     // Letterboxd 0.5–5
+    if (stars !== null) stars = stars > 0 ? Math.min(5, stars) : null;
     const title = r.Title || r.Name || "";
     const year = (r.Year || r["Release Date"] || "").slice(0, 4);
     if (tt) out.push({ kind: "id", input: title || tt[0], ref: tt[0], stars });

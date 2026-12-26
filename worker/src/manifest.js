@@ -1,3 +1,4 @@
+import { STAR_CHOICES, STAR_SORTS } from "./diary.js";
 import { genreNames } from "./catalogs.js";
 import { normalizeProviders, showName } from "./providers.js";
 import { MICROGENRES, MG_BY_ID, FAMILIES, FAMILY_GROUPS, familyOf, familiesOf, MG_COUNT } from "./microgenres.js";
@@ -6,7 +7,7 @@ import { COUNTRY_NAMES, TMDB_SORTS, WIDE_COUNTRIES } from "./catalogs.js";
 import { warsFor, topicsFor, MADE_IN, SIDE_ALL, SIDE_OTHER, KINDS } from "./sides.js";
 
 export const ADDON_ID = "community.myceliation.mycelium";
-export const VERSION = "0.15.0";
+export const VERSION = "0.16.0";
 
 const skip = { name: "skip" };
 // Phones and TVs: Stremio's Android, iOS and TV apps show only the dropdown called "genre". So in the add-ons
@@ -99,6 +100,8 @@ export function buildManifest(user, origin, lists = []) {
   for (const l of lists) if (l.row) cats.push(...both(`list.l:${l.lid}`, `📋 ${l.name}`, listExtra));
   if (r.history && user.auth_enc) cats.push(...both("hist", "🕓 Watch history", () => [skip, { name: "genre", options: HISTORY_FILTERS }]));
   if (r.loved) cats.push(...both("list.loved", "❤ Loved & liked", listExtra));
+  // your ratings: a row of its own once there is something in it (hasRatings is set with the first one)
+  if (r.stars !== false && s.hasRatings) cats.push(...both("rated", "⭐ My ratings", t => [skip, { name: "genre", options: STAR_CHOICES }, { name: "and", options: genreNames(t) }, yr(t), { name: "sort_by", options: STAR_SORTS }]));
   if (r.waiting) cats.push(...both("list.waiting", "⏳ Waiting for release", listExtra));
   if (r.rewatch) cats.push(...both("list.rewatch", "🔁 Rewatch", listExtra));
   // recommendations from your ratings, Loved shelf and Watched list (via the microgenres they share)
@@ -337,12 +340,13 @@ export function regionLabel(code) {
   catch { return code; }
 }
 // ✎ Your own genres: first in Discover's list after the Library, so they ride at the top of the streaming add-on
-const mineCat = (user, t) => {
-  const mine = ((user && user.settings && user.settings.custom) || []).filter(c => (c.type || "movie") === t && c.query);
-  return mine.length ? [{ type: t, id: "mgf.mine", name: "✎ Your own genres",
-    extra: [{ name: "microgenre", isRequired: true, options: [...new Set(mine.map(c => c.name || c.query))] }, skip] }] : [];
+// (the ones you described, and the ones you fill by hand: named lists marked as a microgenre)
+const mineCat = (user, t, lists = []) => {
+  const mine = ((user && user.settings && user.settings.custom) || []).filter(c => (c.type || "movie") === t && c.query), own = lists.filter(l => l.mg).map(l => l.name);
+  return mine.length || own.length ? [{ type: t, id: "mgf.mine", name: "✎ Your own genres",
+    extra: [{ name: "microgenre", isRequired: true, options: [...new Set([...own, ...mine.map(c => c.name || c.query)])].slice(0, 120) }, skip] }] : [];
 };
-export function allServicesManifest(user, origin, type) {
+export function allServicesManifest(user, origin, type, lists = []) {
   const s = user.settings;
   const names = normalizeProviders(s.providers).map(p => showName(p.name).trim()).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
   const regions = s.regions && s.regions.length ? s.regions : [s.region || "US"];
@@ -351,7 +355,7 @@ export function allServicesManifest(user, origin, type) {
     id: `${ADDON_ID}.allservices.${t}`, version: VERSION, name: `Mycelium · Your genres, streaming & TV (${t === "series" ? "series" : "films"})`,
     description: `Your own genres; every streaming service you picked (${names.length}) in one Discover row, then genre, region and sort; and every TV channel's and service's own shows and films.`,
     logo: origin + "/logo.svg", types: [t], idPrefixes: ["tt"], resources: ["catalog"],
-    catalogs: [...mineCat(user, t), ...(names.length ? [{ type: t, id: "svc", name: `📺 Streaming services`, extra: [
+    catalogs: [...mineCat(user, t, lists), ...(names.length ? [{ type: t, id: "svc", name: `📺 Streaming services`, extra: [
       { name: "service", isRequired: true, options: names }, skip, { name: "genre", options: genreNames(t) },
       ...(regions.length > 1 ? [{ name: "region", options: regions.map(regionLabel) }] : []), { name: "sort_by", options: SHORT_SORTS }] }] : []), ...famCats(t).filter(x => x.fam === "channels").map(x => x.cat)].map(forPhones),
     behaviorHints: { configurable: true, configurationRequired: false },

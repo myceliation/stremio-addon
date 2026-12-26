@@ -2,6 +2,8 @@ import { esc } from "./util.js";
 import { MG_COUNT, FAMILIES, FAMILY_GROUPS, MICROGENRES, familiesOf, familyOf } from "./microgenres.js";
 import { byDropdown } from "./manifest.js";
 import { extractCandidates, parseCsv, csvCandidates } from "./extract.js";
+import { DIARY_CSS, rateBox, rateScript, diaryBody, diaryScript } from "./diarypages.js";
+import { starText } from "./diary.js";
 import { SUB_LANGS, SUB_KEYS } from "./subtitles.js";
 
 const subLangOptions = () => '<option value="">None</option>' + Object.entries(SUB_LANGS).sort((a, b) => a[1].localeCompare(b[1])).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("");
@@ -11,7 +13,7 @@ export const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25
 export const HISTORY_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><rect width="256" height="256" rx="56" fill="#1a1a24"/><circle cx="128" cy="128" r="74" fill="none" stroke="#55c88a" stroke-width="16"/><path d="M128 84v48l32 20" stroke="#e8e8f0" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 const TILES = {
-  import: ["📥", "Import a list", "#7c6ef7"], settings: ["⚙", "Settings", "#c96cf7"], lists: ["📋", "Your lists", "#7c9ef7"],
+  diary: ["⭐", "My film diary", "#f7c95a"], import: ["📥", "Import a list", "#7c6ef7"], settings: ["⚙", "Settings", "#c96cf7"], lists: ["📋", "Your lists", "#7c9ef7"],
   history: ["🕓", "Watch History", "#55c88a"], share: ["❤", "Share", "#f7c95a"], bg: ["", "", "#7c6ef7"],
 };
 export function tileSvg(name) {
@@ -161,6 +163,13 @@ ${insideCard()}
   </section>
 
   <section class="card">
+    <h2>Your film diary</h2>
+    <p class="note">Rate in half stars, write reviews, keep a diary of what you watched, and make your own microgenres by hand. In Stremio, open a title and choose 🍄 Mycelium to rate it; your rating and review then show at the top of its page. You can bring in a Letterboxd export and take yours out again.</p>
+    <div class="row" style="margin-top:10px"><a class="btn primary" id="diaryLink">Open my film diary</a></div>
+    <label class="chk" style="margin-top:10px"><input type="checkbox" id="shareReviews"> Show my reviews, with their ratings, on my share page</label>
+  </section>
+
+  <section class="card">
     <h2>Your lists</h2>
     <div class="row" id="stats" style="margin-bottom:12px"></div>
     <div id="lists"></div>
@@ -234,7 +243,7 @@ ${insideCard()}
 
   <section class="card">
     <h2>Your own genres</h2>
-    <p class="note">Describe a genre: “slow japanese horror 1990s”, “best korean crime series”, “obscure swamp thrillers”. Each one appears in Discover under ✎ Your own genres, at the top of the first Mycelium microgenre list. The same mixer also runs on anything you type into Stremio's search.</p>
+    <p class="note">Describe a genre: “slow japanese horror 1990s”, “best korean crime series”, “obscure swamp thrillers”. Each one appears in Discover under ✎ Your own genres, next to the ones you fill by hand in your film diary, at the top of the first Mycelium microgenre list. The same mixer also runs on anything you type into Stremio's search.</p>
     <div id="custom" style="display:grid;gap:8px;margin-top:10px"></div>
     <button class="btn ghost" id="addCustom" type="button" style="margin-top:10px">Add a genre</button>
   </section>
@@ -271,7 +280,7 @@ ${insideCard()}
   const script = `
 let token=${js(token)}||(()=>{try{return localStorage.getItem("mycelium_token")||""}catch{return""}})();
 ${COMMON_JS}
-const ROWS=[["library","📚 Library"],["history","🕓 Watch history (needs connection)"],["loved","❤ Loved & liked (Stremio's Like and Love buttons count)"],["waiting","⏳ Waiting for release"],["rewatch","🔁 Rewatch"],["forYou","✨ For you (from what you loved, liked and watched)"],["popular","🔥 Popular this week"],["cinema","🎟 Only in cinemas"],["digital","📦 New on digital"],["gems","💎 Hidden gems"],["favs","💜 Mycelium users' favourites (what the most people loved or liked)"],["browse","🔎 All films / All series (Discover only: every filter and sort)"],["people","🎬 Director / actor search"],["tools","🍄 Mycelium tools row (import, settings)"],["historyAddon","🕓 The separate Watch History add-on (Stremio now shows what you've watched by itself; Mycelium keeps syncing it either way)"]];
+const ROWS=[["library","📚 Library"],["history","🕓 Watch history (needs connection)"],["loved","❤ Loved & liked (Stremio's Like and Love buttons count)"],["stars","⭐ My ratings (once you have rated something)"],["waiting","⏳ Waiting for release"],["rewatch","🔁 Rewatch"],["forYou","✨ For you (from what you loved, liked and watched)"],["popular","🔥 Popular this week"],["cinema","🎟 Only in cinemas"],["digital","📦 New on digital"],["gems","💎 Hidden gems"],["favs","💜 Mycelium users' favourites (what the most people loved or liked)"],["browse","🔎 All films / All series (Discover only: every filter and sort)"],["people","🎬 Director / actor search"],["tools","🍄 Mycelium tools row (import, settings)"],["historyAddon","🕓 The separate Watch History add-on (Stremio now shows what you've watched by itself; Mycelium keeps syncing it either way)"]];
 const SHELVES=${js(SHELF_OPTS.slice(0, 9))};
 $("rows").innerHTML=ROWS.map(([k,l])=>'<label class="chk"><input type="checkbox" data-row="'+k+'">'+l+'</label>').join("");
 let state=null;
@@ -368,11 +377,11 @@ async function load(quiet){
   state=await r.json();const s=state.settings;
   $("signin").classList.add("hidden");$("settings").classList.remove("hidden");
   installButtons(state.install,"installApp","installWeb","copyUrl");installButtons(state.installSubs,"subsInstall","subsWeb","subsCopy");addonLinks();$("historyLink").href="/"+token+"/history";
-  $("importLink").href="/"+token+"/import";$("shareLink").href=state.share;$("copyShare").onclick=()=>{navigator.clipboard.writeText(state.share);toast("Share link copied")};
+  $("importLink").href="/"+token+"/import";$("shareLink").href=state.share;$("diaryLink").href="/"+token+"/diary";$("copyShare").onclick=()=>{navigator.clipboard.writeText(state.share);toast("Share link copied")};
   $("updateReady").classList.toggle("hidden",!state.updateReady);renderLists();showHist(!!state.historyConnected);
   if(quiet)return;
   document.querySelectorAll("[data-row]").forEach(c=>c.checked=!!s.rows[c.dataset.row]);
-  initServices(s);["hideIgnored","hideWatched","shelveButton"].forEach(k=>$(k).checked=!!s[k]);$("autoUpdate").checked=s.autoUpdate!==false;$("plainNames").checked=!!s.plainNames;$("mgLinks").checked=s.mgLinks!==false;$("countFavs").checked=s.countFavs!==false;$("serviceRows").checked=!!s.serviceRows;$("serviceHome").checked=!!s.serviceHome;$("displayName").value=s.displayName||"";
+  initServices(s);["hideIgnored","hideWatched","shelveButton"].forEach(k=>$(k).checked=!!s[k]);$("autoUpdate").checked=s.autoUpdate!==false;$("plainNames").checked=!!s.plainNames;$("mgLinks").checked=s.mgLinks!==false;$("countFavs").checked=s.countFavs!==false;$("shareReviews").checked=!!s.shareReviews;$("serviceRows").checked=!!s.serviceRows;$("serviceHome").checked=!!s.serviceHome;$("displayName").value=s.displayName||"";
   {const sb=s.subs||{};$("subsOn").checked=!!sb.on;[1,2,3].forEach(i=>$("subsLang"+i).value=(sb.langs||[])[i-1]||"");$("subsPer").value=String(sb.per||4);document.querySelectorAll("[id^=subsKey_]").forEach(x=>x.value=(sb.keys||{})[x.id.slice(8)]||"");showSubs();}
   document.querySelectorAll("#mgs input").forEach(c=>c.checked=s.microgenres.includes(c.value));
   $("custom").innerHTML="";(s.custom||[]).forEach(customRow);
@@ -380,7 +389,7 @@ async function load(quiet){
 }
 $("save").onclick=async()=>{
   const regs=[...document.querySelectorAll("#regionsGrid input:checked")].map(c=>c.value);const home=$("homeRegion").value;
-  const s={regions:[home,...regs.filter(r=>r!==home)].filter(Boolean),hideIgnored:$("hideIgnored").checked,autoUpdate:$("autoUpdate").checked,plainNames:$("plainNames").checked,hideWatched:$("hideWatched").checked,shelveButton:$("shelveButton").checked,mgLinks:$("mgLinks").checked,countFavs:$("countFavs").checked,serviceRows:$("serviceRows").checked,serviceHome:$("serviceHome").checked,displayName:$("displayName").value,
+  const s={regions:[home,...regs.filter(r=>r!==home)].filter(Boolean),hideIgnored:$("hideIgnored").checked,autoUpdate:$("autoUpdate").checked,plainNames:$("plainNames").checked,hideWatched:$("hideWatched").checked,shelveButton:$("shelveButton").checked,mgLinks:$("mgLinks").checked,countFavs:$("countFavs").checked,shareReviews:$("shareReviews").checked,serviceRows:$("serviceRows").checked,serviceHome:$("serviceHome").checked,displayName:$("displayName").value,
     subs:{on:$("subsOn").checked,langs:[1,2,3].map(i=>$("subsLang"+i).value).filter(Boolean),per:+$("subsPer").value,keys:Object.fromEntries([...document.querySelectorAll("[id^=subsKey_]")].map(x=>[x.id.slice(8),x.value.trim()]))},
     rows:Object.fromEntries([...document.querySelectorAll("[data-row]")].map(c=>[c.dataset.row,c.checked])),
     providers:[...chosenProv.values()],
@@ -478,7 +487,7 @@ function draw(){
   const showMissing=$("showMissing").checked,found=rows.filter(r=>r.status===1&&!r.dup);
   $("revTitle").textContent=found.length.toLocaleString()+" of "+rows.length.toLocaleString()+" titles found";
   $("resBody").innerHTML=rows.filter(r=>(r.status===1&&!r.dup)||(showMissing&&r.status===2)).map(r=>r.status===1
-    ?'<tr><td><input type="checkbox" data-i="'+r.idx+'" '+(r.sel?"checked":"")+'></td><td>'+(r.poster?'<img loading="lazy" src="'+esc(r.poster)+'">':'')+'</td><td><b>'+esc(r.name||r.id)+'</b> <span class="note">'+esc(r.year||"")+' · '+(r.type==="series"?"series":"film")+(r.stars?' · '+"★".repeat(r.stars):"")+'</span><div class="note">from: '+esc(r.input)+'</div></td><td><span class="conf '+(r.conf>=70?"hi":"lo")+'">'+(r.conf??"")+'%</span></td></tr>'
+    ?'<tr><td><input type="checkbox" data-i="'+r.idx+'" '+(r.sel?"checked":"")+'></td><td>'+(r.poster?'<img loading="lazy" src="'+esc(r.poster)+'">':'')+'</td><td><b>'+esc(r.name||r.id)+'</b> <span class="note">'+esc(r.year||"")+' · '+(r.type==="series"?"series":"film")+(r.stars?' · '+"★".repeat(Math.floor(r.stars))+(r.stars%1?"½":""):"")+'</span><div class="note">from: '+esc(r.input)+'</div></td><td><span class="conf '+(r.conf>=70?"hi":"lo")+'">'+(r.conf??"")+'%</span></td></tr>'
     :'<tr><td></td><td></td><td class="note">Not found: '+esc(r.input)+'</td><td></td></tr>').join("");
   $("review").classList.remove("hidden")}
 $("resBody").onchange=e=>{const i=+e.target.dataset.i;const r=rows.find(x=>x.idx===i);if(r)r.sel=e.target.checked};
@@ -493,25 +502,30 @@ $("commit").onclick=async()=>{const idxs=rows.filter(r=>r.sel).map(r=>r.idx);if(
   return page("Import a list · Mycelium", body, script);
 }
 
-export function actPage({ origin, token, type, id, meta, state, shelves, lists }) {
+export const diaryHtml = ({ token }) => page("My film diary · Mycelium", diaryBody({ token }), diaryScript({ token, js, common: COMMON_JS }));
+
+export function actPage({ origin, token, type, id, meta, state, shelves, lists, entries = [], shareOn = false }) {
+  const r = state.rating || {}, mine = { s: r.s || 0, r: r.r || "", sp: r.sp || 0 };
   const has = k => state.lists.includes(k);
-  const body = `<div class="wrap" style="max-width:560px">
+  const body = `<style>${DIARY_CSS}</style><div class="wrap" style="max-width:620px">
   <div class="row" style="gap:16px;align-items:flex-start;margin-bottom:20px">
     ${meta.poster ? `<img src="${esc(meta.poster)}" alt="" style="width:110px;border-radius:8px">` : ""}
     <div><h1 style="font-size:1.4rem">${esc(meta.name)}</h1><p class="note">${esc(meta.year || "")}</p></div>
   </div>
-  <section class="card"><h2>Lists</h2><div class="row" id="lists">
+  ${rateBox({ shareOn })}
+  <section class="card"><h2>Lists and microgenres</h2><div class="row" id="lists">
     <button class="btn ${has("library") ? "primary" : "ghost"}" data-k="library" aria-pressed="${has("library")}" type="button">📚 Library</button>
     ${shelves.map(s => `<button class="btn ${has(s.key) ? "primary" : "ghost"}" data-k="${s.key}" aria-pressed="${has(s.key)}" type="button">${s.icon} ${esc(s.label)}</button>`).join("")}
-    ${lists.map(l => `<button class="btn ${has("l:" + l.lid) ? "primary" : "ghost"}" data-k="l:${l.lid}" aria-pressed="${has("l:" + l.lid)}" type="button">📋 ${esc(l.name)}</button>`).join("")}
-  </div></section>
-  <p class="note">Changes save instantly. Close this tab to go back to Stremio.</p></div>`;
+    ${lists.map(l => `<button class="btn ${has("l:" + l.lid) ? "primary" : "ghost"}" data-k="l:${l.lid}" aria-pressed="${has("l:" + l.lid)}" type="button">${l.mg ? "✎" : "📋"} ${esc(l.name)}</button>`).join("")}
+  </div><div class="row" style="margin-top:12px"><input type="text" id="mgName" placeholder="New microgenre of my own" aria-label="New microgenre of my own" style="max-width:260px;margin:0"><button class="btn ghost" id="newMg" type="button">Make it and add this</button></div></section>
+  <p class="note">Stars and lists save as you tap them. <a href="/${token}/diary">Open my film diary</a>, or close this tab to go back to Stremio.</p></div>`;
   const script = `
 const T=${js(token)},ID=${js(id)},TY=${js(type)};
 const post=(p,b)=>fetch("/"+T+"/api/"+p,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)}).then(r=>r.json());
 function paint(st){document.querySelectorAll("#lists button").forEach(b=>{const on=st.lists.includes(b.dataset.k);b.className="btn "+(on?"primary":"ghost");b.setAttribute("aria-pressed",on)});}
 document.getElementById("lists").onclick=async e=>{const b=e.target.closest("button");if(!b)return;
-  paint(await post("member",{id:ID,type:TY,list:b.dataset.k,on:b.getAttribute("aria-pressed")!=="true"}))};`;
+  paint(await post("member",{id:ID,type:TY,list:b.dataset.k,on:b.getAttribute("aria-pressed")!=="true"}))};
+${rateScript({ token, type, id, mine, entries, js })}`;
   return page(meta.name + " · Mycelium", body, script);
 }
 
@@ -530,7 +544,7 @@ n+=r.filled||0;m.textContent=n+" checked…";if(r.done||!r.filled){location.relo
   return page("In no microgenre · Mycelium", body, script);
 }
 
-export function sharePage({ origin, share, who, watched, loved }) {
+export function sharePage({ origin, share, who, watched, loved, reviews = [] }) {
   const card = m => `<a href="https://www.imdb.com/title/${m.id}/" style="color:inherit;text-decoration:none" target="_blank" rel="noopener">
     <div style="aspect-ratio:2/3;background:var(--s2);border-radius:8px;overflow:hidden">${m.poster ? `<img src="${esc(m.poster)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">` : ""}</div>
     <div style="font-size:.85rem;font-weight:600;margin-top:6px">${esc(m.name)}</div>
@@ -542,6 +556,8 @@ export function sharePage({ origin, share, who, watched, loved }) {
   <p class="lead">${loved.length} loved or liked, ${watched.length} recently watched. Add them to your own Stremio as rows:</p>
   <div class="row" style="margin-bottom:24px"><a class="btn primary" href="stremio://${esc(install.replace(/^https?:\/\//, ""))}">Install in Stremio</a>
     <a class="btn" href="https://web.stremio.com/#/addons?addon=${encodeURIComponent(install)}" target="_blank" rel="noopener">Install on web.stremio.com</a></div>
+  ${reviews.length ? `<h2>Reviews</h2>${reviews.map(r => `<div class="card"><b>${esc(r.name || r.id)}</b> <span class="note">${esc(r.year || "")}</span> <span style="color:var(--star)">${starText(r.stars)}</span>
+    ${r.spoiler ? `<details><summary class="note">Has spoilers</summary><p style="white-space:pre-wrap">${esc(r.review)}</p></details>` : `<p style="white-space:pre-wrap">${esc(r.review)}</p>`}</div>`).join("")}` : ""}
   ${loved.length ? `<h2>Loved and liked</h2><div style="${grid}">${loved.map(card).join("")}</div>` : ""}
   ${watched.length ? `<h2>Watched</h2><div style="${grid}">${watched.map(card).join("")}</div>` : ""}
   ${!watched.length && !loved.length ? `<p class="note">Nothing here yet.</p>` : ""}
