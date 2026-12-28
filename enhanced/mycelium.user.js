@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Mycelium for Stremio
 // @namespace    https://github.com/myceliation/stremio-addon
-// @version      0.5.1
+// @version      0.5.2
 // @description  Shelf and list buttons, genre mixer and local watch history on web.stremio.com
 // @match        https://web.stremio.com/*
 // @grant        none
@@ -384,7 +384,7 @@
     const hub = /\/(microgenres\d?|sides|allservices)\/(movie|series)\/manifest\.json$/;
     // Mycelium's per-type hubs: look in the other type's hub (the microgenre families are split over several add-ons);
     // any other add-on with both types (Mycelium itself, Cinemeta, TMDB…): the same catalog in the same add-on
-    const kinds = hub.test(was.tu) ? (/\/microgenres\d?\//.test(was.tu) ? ["microgenres", "microgenres2", "microgenres3", "microgenres4", "microgenres5", "microgenres6"] : [was.tu.match(hub)[1]]) : [null];
+    const kinds = hub.test(was.tu) ? (/\/microgenres\d?\//.test(was.tu) ? ["microgenres", "microgenres2", "microgenres3", "microgenres4", "microgenres5", "microgenres6", "microgenres7", "microgenres8", "microgenres9"] : [was.tu.match(hub)[1]]) : [null];
     try {
       let tu = null, cat = null;
       for (const k of kinds) {

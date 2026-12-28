@@ -1,5 +1,5 @@
 import { esc } from "./util.js";
-import { MG_COUNT, FAMILIES, FAMILY_GROUPS, MICROGENRES, familiesOf, familyOf } from "./microgenres.js";
+import { MG_BY_ID, MG_COUNT, FAMILIES, FAMILY_GROUPS, MICROGENRES, familiesOf, familyOf } from "./microgenres.js";
 import { byDropdown } from "./manifest.js";
 import { extractCandidates, parseCsv, csvCandidates } from "./extract.js";
 import { DIARY_CSS, rateBox, rateScript, diaryBody, diaryScript } from "./diarypages.js";
@@ -27,6 +27,14 @@ export function tileSvg(name) {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 586"><rect width="400" height="586" fill="#16161f"/><rect x="0" y="0" width="400" height="10" fill="${color}"/><text x="200" y="230" font-size="130" text-anchor="middle" fill="${color}" font-family="Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,sans-serif">${icon}</text>${
       lines.slice(0, 4).map((l, i) => `<text x="200" y="${340 + i * 48}" font-size="38" font-weight="700" text-anchor="middle" fill="#e8e8f0" font-family="Segoe UI,Roboto,sans-serif">${esc(l)}</text>`).join("")
     }<text x="200" y="550" font-size="26" text-anchor="middle" fill="#8a8ab0" font-family="Segoe UI,Roboto,sans-serif">Mycelium</text></svg>`;
+  }
+  // two microgenres crossed ("mix-nuns.religion"): both names, with a × between them
+  if (name.startsWith("mix-")) {
+    const two = name.slice(4).split(".").map(k => (MG_BY_ID[k] || { name: k }).name), t = (y, l, c, z) => `<text x="200" y="${y}" font-size="${z}" font-weight="700" text-anchor="middle" fill="${c}" font-family="Segoe UI,Roboto,sans-serif">${esc(l)}</text>`;
+    const wrap = n => { const l = [""]; for (const w of n.split(" ")) { if ((l[l.length - 1] + " " + w).trim().length > 17 && l[l.length - 1]) l.push(""); l[l.length - 1] = (l[l.length - 1] + " " + w).trim(); } return l.length > 4 ? [...l.slice(0, 3), l[3] + "…"] : l; };
+    const [a, b] = two.map(wrap);
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 586"><rect width="400" height="586" fill="#16161f"/><rect x="0" y="0" width="400" height="10" fill="#f7c95a"/>${
+      a.map((l, i) => t(215 - (a.length - 1 - i) * 42, l, "#e8e8f0", 34)).join("")}${t(300, "×", "#f7c95a", 70)}${b.map((l, i) => t(365 + i * 42, l, "#e8e8f0", 34)).join("")}<text x="200" y="550" font-size="26" text-anchor="middle" fill="#8a8ab0" font-family="Segoe UI,Roboto,sans-serif">Mycelium</text></svg>`;
   }
   const [icon, label, color] = TILES[name] || TILES.import;
   if (name === "bg") return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f0f13"/><stop offset="1" stop-color="#2a2150"/></linearGradient></defs><rect width="1600" height="900" fill="url(#g)"/></svg>`;
@@ -118,7 +126,7 @@ function insideCard() {
   <p class="note">${MG_COUNT().all.toLocaleString("en")} microgenres in Discover, each family a dropdown, then genre, year, country and sort. On top of that:</p>
   <ul class="note" style="margin:6px 0 8px 18px;line-height:1.7">
     <li><b>Your Library in Discover by microgenre</b>: every microgenre your saved titles fall into, as one flat list.</li>
-    <li><b>Festivals & awards that keep themselves current</b>: Oscars, Cannes, Venice, Berlin, Sundance, TIFF, the Emmys and about 50 more, newest first. Once an hour Mycelium reads one of them on Wikipedia and adds new winners and nominees.</li>
+    <li><b>Festivals & awards that keep themselves current</b>: Oscars, Cannes, Venice, Berlin, Sundance, TIFF, the Emmys and about 50 more, newest first. Every other hour Mycelium reads one of them on Wikipedia and adds new winners and nominees.</li>
     <li><b>Stremio's own buttons count</b>: Like and Love fill Liked and Loved; what you finish in Stremio joins Watched; what you mark watched here is ticked in Stremio too.</li>
     <li><b>Wars from every side</b>: pick a war, then whose films.</li>
     <li><b>For you</b>: from what you loved, liked and watched, a different mix each day.</li>
@@ -375,7 +383,6 @@ $("providers").onchange=e=>{const p=provList.find(x=>x.key===e.target.value);if(
 $("provSearch").oninput=drawProv;$("loadProv").onclick=loadProviders;
 $("provAll").onclick=()=>{document.querySelectorAll("#providers input").forEach(c=>{c.checked=true;const p=provList.find(x=>x.key===c.value);chosenProv.set(p.key,{name:p.name,ids:p.ids})});$("provCount").textContent=chosenProv.size+" selected"};
 $("provNone").onclick=()=>{chosenProv.clear();drawProv()};
-window._unusedMgAll=()=>document.querySelectorAll("#mgs label:not(.hidden) input").forEach(c=>c.checked=true);
 $("mgNone").onclick=()=>document.querySelectorAll("#mgs input").forEach(c=>c.checked=false);
 $("mgs").onchange=e=>{if(e.target.checked&&document.querySelectorAll("#mgs input:checked").length>20){e.target.checked=false;toast("Up to 20 Home rows. All of them are in Discover already.")}};
 $("mgSearch").oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll("#mgs label").forEach(l=>l.classList.toggle("hidden",!!q&&!l.dataset.name.includes(q)));document.querySelectorAll("#mgs .mg-fam").forEach(h=>{let n=h.nextElementSibling,any=false;while(n&&n.tagName==="LABEL"){if(!n.classList.contains("hidden"))any=true;n=n.nextElementSibling}h.classList.toggle("hidden",!any)})};

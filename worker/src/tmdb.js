@@ -52,9 +52,6 @@ export async function imdbMap(env, kind, ids) {
   }
   return out;
 }
-export async function imdbFor(env, kind, tmdbId) {
-  return (await imdbMap(env, kind, [tmdbId])).get(tmdbId);
-}
 
 const kindOf = type => (type === "series" ? "tv" : "movie");
 

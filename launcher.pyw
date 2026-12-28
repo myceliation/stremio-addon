@@ -9,7 +9,6 @@ import threading
 import socket
 import os
 import sys
-import re
 import winreg
 import webbrowser
 

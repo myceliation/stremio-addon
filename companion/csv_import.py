@@ -115,10 +115,3 @@ def parse_letterboxd_csv(content: str) -> list[dict]:
     return results
 
 
-def parse_letterboxd_watchlist_csv(content: str) -> list[str]:
-    """
-    Convenience wrapper: parse Letterboxd watchlist.csv and return IMDB IDs.
-    Rows without a resolvable IMDB ID are silently dropped.
-    """
-    rows = parse_letterboxd_csv(content)
-    return [r["imdb_id"] for r in rows if r.get("imdb_id")]

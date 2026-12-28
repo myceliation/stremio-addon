@@ -1,4 +1,4 @@
-// Keeps the festival and award rows current on its own (no outside scheduler): Cloudflare runs this once an hour
+// Keeps the festival and award rows current on its own (no outside scheduler): Cloudflare runs this every other hour
 // (see [triggers] in wrangler.toml). Each run re-reads one award's Wikipedia page, picks out this year's and last
 // year's winners and nominees, looks the new ones up on TMDB and adds them to that row.
 import { AWARD_LISTS } from "./awards.js";
@@ -87,7 +87,7 @@ async function resolve(env, type, title, year) {
   return ex && ex.imdb_id ? { id: ex.imdb_id, name: hit.title || hit.name, year: +String(hit.release_date || hit.first_air_date).slice(0, 4) } : null;
 }
 
-/** One hourly step: the award page checked longest ago, its lists' recent entries looked up and added. */
+/** One step: the award page checked longest ago, its lists' recent entries looked up and added. */
 export async function syncAwards(env) {
   const db = env.DB, now = Date.now();
   const pages = [...new Set(AWARD_LISTS.map(a => a.page))];

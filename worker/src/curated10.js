@@ -1423,7 +1423,7 @@ export const CURATED10 = [
 {"id":"wd-norwegian-series","type":"series","family":"world","name":"Norwegian series","short":"Norwegian series","params":{"sort_by":"vote_count.desc","with_origin_country":"NO"},"browse":true},
 {"id":"wd-finnish-series","type":"series","family":"world","name":"Finnish series","short":"Finnish series","params":{"sort_by":"vote_count.desc","with_origin_country":"FI"},"browse":true},
 {"id":"wd-icelandic-series","type":"series","family":"world","name":"Icelandic series","short":"Icelandic series","params":{"sort_by":"vote_count.desc","with_origin_country":"IS"},"browse":true},
-{"id":"wd-czech-and-slovak-series","type":"series","family":"world","name":"Czech and Slovak series","short":"Czech and Slovak series","params":{"sort_by":"vote_count.desc","with_origin_country":"CZ|SK|CS"},"browse":true},
+{"id":"wd-czech-and-slovak-series","type":"series","family":"world","name":"Czech and Slovak series","short":"Czech and Slovak series","params":{"sort_by":"vote_count.desc","with_origin_country":"CZ|SK|XC"},"browse":true},
 {"id":"wd-hungarian-series","type":"series","family":"world","name":"Hungarian series","short":"Hungarian series","params":{"sort_by":"vote_count.desc","with_origin_country":"HU"},"browse":true},
 {"id":"wd-romanian-series","type":"series","family":"world","name":"Romanian series","short":"Romanian series","params":{"sort_by":"vote_count.desc","with_origin_country":"RO"},"browse":true},
 {"id":"wd-greek-series","type":"series","family":"world","name":"Greek series","short":"Greek series","params":{"sort_by":"vote_count.desc","with_origin_country":"GR"},"browse":true},

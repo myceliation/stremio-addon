@@ -11,7 +11,6 @@ Wikipedia:  Use MediaWiki API entirely (no HTML scraping -- avoids 403).
 """
 
 import re
-import json
 import asyncio
 import httpx
 from bs4 import BeautifulSoup

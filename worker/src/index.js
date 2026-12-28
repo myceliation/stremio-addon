@@ -1,5 +1,5 @@
 import { json, html, CORS, parseExtra, cacheGet, cachePut, ALS, countingDB, used, spend, room } from "./util.js";
-import { buildManifest, historyManifest, publicManifest, subsManifest, subsOn, SUBS_ID, RATING_FILTERS, listFilters, ADDON_ID, HISTORY_ID, servicePacks, packManifest, VERSION, allServicesManifest, microgenresManifest, sidesManifest, mgPartPath, mgPartCount, libraryManifest, libPartCount, LIB_ALL, fromPhones, sideShown } from "./manifest.js";
+import { buildManifest, historyManifest, publicManifest, subsManifest, subsOn, SUBS_ID, SURPRISE_ANY, ADDON_ID, HISTORY_ID, servicePacks, packManifest, VERSION, allServicesManifest, microgenresManifest, sidesManifest, mgPartPath, mgPartCount, libraryManifest, libPartCount, LIB_ALL, fromPhones, sideShown } from "./manifest.js";
 import { sidesSpec, SIDE_ALL } from "./sides.js";
 import { BUILD } from "./build.js";
 import { CAT_ROWS } from "./catrows.js";
@@ -17,6 +17,7 @@ import { getUser, linkCreate, linkRead, datastoreMeta, datastorePut, libraryItem
 import { configurePage, importPage, actPage, sharePage, diaryHtml, guideHtml, historySetupPage, markPage, untaggedPage, LOGO_SVG, HISTORY_SVG, tileSvg } from "./pages.js";
 import { PROVIDERS, REGIONS, normalizeProviders, MOVIE_GENRES, TV_GENRES } from "./providers.js";
 import { MICROGENRES, MG_BY_ID, matchMicrogenres, mgString, mgCurrent, familyOf, FAMILIES, INSIDE, mgByName } from "./microgenres.js";
+import { namedGenres, surprise } from "./mixer.js";
 import UI_PLUGIN from "./uiplugin.js";
 import { subtitlesRoute, retimeRoute, cleanSubs, maskSubs } from "./subtitles.js";
 
@@ -211,7 +212,8 @@ async function route(req, env, ctx, url, origin, p) {
   if (p[1] === "catalog") {
     const type = p[2], id = (p[3] || "").replace(/\.json$/, "");
     const extra = parseExtra((p[4] || "").replace(/\.json$/, ""));
-    return json({ metas: await catalog(env, user, type, id, extra) }, 200, { "cache-control": "max-age=60" });
+    // a surprise is a new one every time it is opened
+    return json({ metas: await catalog(env, user, type, id, extra) }, 200, { "cache-control": id === "surprise" || (id === "mix" && SURPRISE_ME.test(extra.search || "")) ? "no-store" : "max-age=60" });
   }
 
   if (p[1] === "meta" && /^tt\d+/.test(p[3] || "")) {
@@ -244,7 +246,7 @@ async function route(req, env, ctx, url, origin, p) {
 
   if (p[1] === "stream" && (p[3] || "").startsWith("myc:")) {
     const t = tile(origin, T, user, (p[3] || "").replace(/\.json$/, ""));
-    return json({ streams: t ? [{ name: "🍄 Mycelium", title: t.action, externalUrl: t.url },
+    return json({ streams: t ? [{ name: "🍄 Mycelium", title: t.action, externalUrl: t.url }, ...(t.more || []).map(([title, u]) => ({ name: "🍄 Mycelium", title, externalUrl: u })),
       ...(t.seriesUrl ? [{ name: "🍄 Mycelium", title: "Open it in Discover (series)", externalUrl: t.seriesUrl }] : [])] : [] }, 200, { "cache-control": "no-store" });
   }
 
@@ -457,13 +459,13 @@ async function api(req, env, ctx, url, origin, user, p) {
     const code = String(b.share || "").trim().replace(/^.*\/u\//, "").replace(/[/?#].*$/, "");
     const from = /^[A-Za-z0-9_-]{6,40}$/.test(code) ? await S.userByShare(env, code) : null;
     if (!from || from.uid === user.uid) return json({ ok: false, error: "No Mycelium user has that share link." });
-    const KEEP = ["origin", "servedBuild", "autoBuild", "displayName", "mgTop", "mgAll", "histV", "batches", "homeServicesFor", "countFavs", "shareReviews", "hasRatings", "lbOut"];
-    const mine = Object.fromEntries(KEEP.filter(k => k in user.settings).map(k => [k, user.settings[k]]));
-    const mySubs = user.settings.subs;
-    user.settings = { ...structuredClone(from.settings), ...mine };
-    // the subtitles add-on is each person's own choice: neither their switch, languages nor keys are copied
-    if (mySubs) user.settings.subs = mySubs; else delete user.settings.subs;
+    // only choices are copied (rows, regions, services, genres, switches). Everything that belongs to a person stays with
+    // that person: their name, what their library holds, their imports, and the subtitles add-on with its languages and keys
+    const SETUP = ["region", "regions", "rows", "providers", "microgenres", "custom", "hideIgnored", "hideWatched", "shelveButton", "mgLinks", "plainNames", "serviceRows", "serviceHome"];
+    user.settings = { ...user.settings, ...Object.fromEntries(SETUP.filter(k => k in from.settings).map(k => [k, structuredClone(from.settings[k])])) };
+    delete user.settings.homeServices; delete user.settings.homeServicesFor;      // worked out again for the new regions
     await S.saveSettings(env, user);
+    await ensureHomeServices(env, user).catch(() => {});
     return json({ ok: true });
   }
   if (p[0] === "addon-order" && req.method === "POST") {
@@ -576,7 +578,7 @@ async function firstRating(env, user) {
 }
 
 function sanitizeSettings(s, old = {}) {
-  const out = S.mergeSettings(s);
+  const out = S.mergeSettings(Object.fromEntries(Object.keys(S.DEFAULT_SETTINGS).filter(k => s[k] !== undefined).map(k => [k, s[k]])));      // nothing else that was sent is kept
   out.regions = [...new Set((s.regions || [s.region || "US"]).filter(r => /^[A-Z]{2}$/.test(r)))].slice(0, 200);
   if (!out.regions.length) out.regions = ["US"];
   out.region = out.regions[0];
@@ -584,11 +586,12 @@ function sanitizeSettings(s, old = {}) {
   out.providers = normalizeProviders(s.providers).map(({ name, ids }) => ({ name, ids })).slice(0, 500);
   out.microgenres = (s.microgenres || []).filter(x => MICROGENRES.some(m => m.id === x)).slice(0, 20);
   out.custom = (s.custom || []).slice(0, 15).map((c, i) => ({
-    id: c.id || "c" + Date.now().toString(36) + i, name: String(c.name || c.query || "").slice(0, 60),
+    id: /^[\w-]{1,24}$/.test(c.id || "") ? c.id : "c" + Date.now().toString(36) + i, name: String(c.name || c.query || "").slice(0, 60),
     query: String(c.query || "").slice(0, 120), type: c.type === "series" ? "series" : "movie",
   })).filter(c => c.query);
   out.rows = Object.fromEntries(Object.keys(S.DEFAULT_SETTINGS.rows).map(k => [k, !!(s.rows || {})[k]]));
-  for (const k of ["hideIgnored", "hideWatched", "shelveButton"]) out[k] = !!s[k];
+  for (const k of ["hideIgnored", "hideWatched", "shelveButton", "serviceRows", "serviceHome"]) out[k] = !!s[k];
+  out.mgLinks = s.mgLinks !== false;
   out.autoUpdate = s.autoUpdate !== false;
   out.plainNames = !!s.plainNames;
   out.countFavs = s.countFavs !== false;
@@ -606,8 +609,19 @@ function listF(extra) {
     show: extra.show, sort: extra.sort_by, search: extra.search, microgenre: extra.microgenre, batch: extra.import };
 }
 
+// 🎲 two microgenres that some titles share, picked at random: a tile that names them, then the titles that are in both
+const SURPRISE_ME = /^\s*(surprise( me)?|random (mix|genres?))\s*$/i;
+async function surpriseRow(env, user, type, pick) {
+  const g = pick && pick !== SURPRISE_ANY ? genreId(type, pick) : null, x = await surprise(env, type, g || null);
+  if (!x) return [];
+  const excl = await S.excludedIds(env, { ...user, settings: { ...user.settings, hideWatched: false } });
+  return [tileMeta(env.ORIGIN, user, `myc:mix:${x.a}:${x.b}`), ...x.items.filter(i => !excl.has(i.id)).slice(0, 99).map(i => ({ id: i.id, type, name: i.name, posterShape: "poster",
+    poster: `https://images.metahub.space/poster/small/${i.id}/img`, releaseInfo: i.year || undefined }))].filter(Boolean);
+}
 async function catalog(env, user, type, id, extra) {
   const skip = +extra.skip || 0;
+  if (id === "surprise") return skip ? [] : surpriseRow(env, user, type, extra.genre);
+  if (id === "mix" && SURPRISE_ME.test(extra.search || "")) return skip ? [] : surpriseRow(env, user, type, null);
   if (id.startsWith("list.")) {
     const list = id.slice(5);
     if (!S.isListKey(list)) return [];
@@ -690,7 +704,8 @@ async function catalog(env, user, type, id, extra) {
     const mg = kind === "war" && (!extra.side || extra.side === SIDE_ALL) && !extra.kind && !extra.year && MICROGENRES.find(m => m.side === arg && m.type === type && m.items);
     if (spec && mg) { const have = new Set(mg.items.map(x => x.id)); spec = { ...spec, static: [...mg.items, ...(spec.static || []).filter(x => !have.has(x.id))] }; }
   }
-  else if (kind === "mix") spec = (await isTitle(env, extra.search, type)) ? null : await BUILDERS.mixer(type, { ...extra, fromSearch: true }, c);
+  // quiet when what you typed is a title, unless it is also exactly a genre of ours ("vampires")
+  else if (kind === "mix") spec = (await isTitle(env, extra.search, type)) && !(n => n.ids.length && !n.left.trim())(await namedGenres(env, extra.search, type)) ? null : await BUILDERS.mixer(type, { ...extra, fromSearch: true }, c);
   else if (kind === "custom") {
     const cu = (user.settings.custom || []).find(x => x.id === arg);
     if (cu) spec = await BUILDERS.mixer(type, { ...extra, search: cu.query }, c);
@@ -836,6 +851,13 @@ function tile(origin, T, user, id) {
     const n = MICROGENRES.filter(m => !m.allof && m.family === fam).length;
     return { name: f[1], poster: `${origin}/tile/fam-${fam}.svg`, action: "Open it in Discover (films)", url: hub("movie"), seriesUrl: hub("series"),
       description: `${n} microgenres. Opens the family in Discover: pick a microgenre, then genre, year and sort.` };
+  }
+  if (id.startsWith("myc:mix:")) {
+    const [a, b] = id.slice(8).split(":").map(x => MG_BY_ID[x]);
+    if (!a || !b) return null;
+    const open = m => { const fam = familyOf(m); return `stremio:///discover/${encodeURIComponent(`${base}/${mgPartPath(m.type, fam)}/${m.type}/manifest.json`)}/${m.type}/mgf.${fam}?genre=${encodeURIComponent(m.name)}`; };
+    return { name: `${a.name} × ${b.name}`, poster: `${origin}/tile/mix-${a.id}.${b.id}.svg`, action: `Open ${a.name} in Discover`, url: open(a), more: [[`Open ${b.name} in Discover`, open(b)]],
+      description: `Every title in this row is in both of these microgenres:\n🍄 ${a.name}\n🍄 ${b.name}\n\nOpen the row again for another two.` };
   }
   if (id === "myc:tool:history") return { name: "Watch History add-on", poster: `${origin}/tile/history.svg`, action: "Set up Watch History",
     url: `${base}/history`, description: "A separate add-on with just your watched rows, merged with your Stremio history." };

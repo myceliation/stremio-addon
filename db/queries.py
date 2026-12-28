@@ -261,13 +261,6 @@ def cache_set(conn, imdb_id: str, data: dict) -> None:
     conn.commit()
 
 
-def cache_purge_stale(conn) -> int:
-    cutoff = (datetime.utcnow() - timedelta(days=TMDB_CACHE_TTL_DAYS)).isoformat()
-    cur = conn.execute("DELETE FROM metadata_cache WHERE cached_at < ?", (cutoff,))
-    conn.commit()
-    return cur.rowcount
-
-
 def cache_clear_stubs(conn) -> int:
     """Delete cached entries that were stored in stub mode (no real title).
     This forces a fresh TMDB fetch next time get_metadata() is called."""
@@ -363,12 +356,6 @@ def get_blacklist_set(conn, profile_id: str) -> set:
     return {r["imdb_id"] for r in rows}
 
 
-def blacklist_count(conn, profile_id: str) -> int:
-    return conn.execute(
-        "SELECT COUNT(*) FROM blacklist WHERE profile_id = ?", (profile_id,)
-    ).fetchone()[0]
-
-
 # ─────────────────────────────────────────────────────────────────────────────
 # Skip list  ("Not Interested")
 # ─────────────────────────────────────────────────────────────────────────────
@@ -387,18 +374,6 @@ def skip_list_remove(conn, profile_id: str, imdb_id: str) -> None:
         (profile_id, imdb_id),
     )
     conn.commit()
-
-
-def bulk_skip_list_add(conn, profile_id: str, imdb_ids: list) -> int:
-    n = 0
-    for imdb_id in imdb_ids:
-        conn.execute(
-            "INSERT OR IGNORE INTO skip_list (profile_id, imdb_id) VALUES (?, ?)",
-            (profile_id, imdb_id),
-        )
-        n += 1
-    conn.commit()
-    return n
 
 
 def bulk_skip_list_remove(conn, profile_id: str, imdb_ids: list) -> int:

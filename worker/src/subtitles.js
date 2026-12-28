@@ -3,7 +3,7 @@
 // Every subtitle for the title is a candidate, in every language. Files in other languages serve as timing
 // references (only the times lines start are compared), so a lone French file can be checked against a dozen
 // English, Spanish or Polish ones. Each entry's label says what it is and what was changed.
-import { PAL, align as align0, mapper, retime, starts } from "./subsync.js";
+import { PAL, align as align0, retime, starts } from "./subsync.js";
 export const SUB_STATS = {};
 const align = (a, b) => { SUB_STATS.aligns = (SUB_STATS.aligns || 0) + 1; return align0(a, b); };
 import { spend, room, cacheGet, cachePut, json, CORS } from "./util.js";

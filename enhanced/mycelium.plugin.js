@@ -1,7 +1,7 @@
 /**
  * @name Mycelium
  * @description Library / Watched / shelf / list buttons on every title, a History tab in the side bar (your Stremio history, read locally, merged with your Watched list), and a multi-genre mixer in Discover. Works with the Mycelium add-on. Runs inside the official Stremio app via Mycelium's UI link, and in Stremio Enhanced, Stremio Community v5 (WebMods) and as a userscript on web.stremio.com.
- * @version 0.5.1
+ * @version 0.5.2
  * @author myceliation
  * @updateUrl https://raw.githubusercontent.com/myceliation/stremio-addon/main/enhanced/mycelium.plugin.js
  */
@@ -381,7 +381,7 @@
     const hub = /\/(microgenres\d?|sides|allservices)\/(movie|series)\/manifest\.json$/;
     // Mycelium's per-type hubs: look in the other type's hub (the microgenre families are split over several add-ons);
     // any other add-on with both types (Mycelium itself, Cinemeta, TMDB…): the same catalog in the same add-on
-    const kinds = hub.test(was.tu) ? (/\/microgenres\d?\//.test(was.tu) ? ["microgenres", "microgenres2", "microgenres3", "microgenres4", "microgenres5", "microgenres6"] : [was.tu.match(hub)[1]]) : [null];
+    const kinds = hub.test(was.tu) ? (/\/microgenres\d?\//.test(was.tu) ? ["microgenres", "microgenres2", "microgenres3", "microgenres4", "microgenres5", "microgenres6", "microgenres7", "microgenres8", "microgenres9"] : [was.tu.match(hub)[1]]) : [null];
     try {
       let tu = null, cat = null;
       for (const k of kinds) {

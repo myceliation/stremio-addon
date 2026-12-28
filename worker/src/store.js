@@ -1,6 +1,6 @@
 // Storage on Cloudflare D1 (SQLite). See migrations/0001_init.sql.
 import { randomId, cacheGet, cachePut } from "./util.js";
-import { MICROGENRES, MG_TAG, mgByName } from "./microgenres.js";
+import { MG_TAG, mgByName } from "./microgenres.js";
 import { getUser, datastoreMeta, datastoreGet, cinemeta, likesAll, likeSend, setStremioWatched } from "./stremio.js";
 
 // ── authKey at rest (only if the user connects history): AES-GCM ─────────────
@@ -50,13 +50,13 @@ export const DEFAULT_SETTINGS = {
   hideWatched: true,          // keep watched titles out of discovery rows and the Library row
   shelveButton: true,
   subs: { on: false, langs: [], per: 4 },   // the separate Mycelium Subtitles add-on: off until you turn it on
-  mgLinks: true,
+  mgLinks: true,              // title pages list their microgenres (Mycelium serves the page, from Cinemeta)
   shareReviews: false,        // your ratings and reviews on your share page
   countFavs: true,            // count what you loved and liked in the users' favourites row (totals only)
   plainNames: false,          // true: row names without emoji, for Samsung and LG TV apps
   autoUpdate: true,           // with Stremio connected: new versions of Mycelium's add-ons are put in your account by themselves
-  serviceRows: false,
-  serviceHome: false,         // true: Home rows for the 6 biggest services where you live         // true: every streaming service gets its own Home row (extra "Services" add-ons)              // title pages list their microgenres (Mycelium serves the page, from Cinemeta)
+  serviceRows: false,         // true: every streaming service gets its own Home row (extra "Services" add-ons)
+  serviceHome: false,         // true: Home rows for the 6 biggest services where you live
 };
 // copies made before December 2026 were given these three Home rows without asking: a copy that still has exactly those
 // three never chose them, so they count as none

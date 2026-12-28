@@ -4,9 +4,7 @@ Each handler receives (profile_id, catalog_id, media_type, skip, search, conn)
 and returns a list of Stremio catalog item dicts.
 """
 
-import asyncio
 import json
-from typing import Optional
 
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))

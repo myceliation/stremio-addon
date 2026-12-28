@@ -26,7 +26,8 @@ const sections = link => [
     <li>In Stremio, open <b>Discover</b>.</li>
     <li>Choose Movie or Series, then a Mycelium list, such as horror.</li>
     <li>Open the last dropdown and choose a microgenre.</li></ol>
-    <p class="tip">You can also describe what you want in Stremio's search, for example "slow japanese horror 1990s".</p>`],
+    <p>Can't decide? In Discover, choose <b>🎲 Surprise me</b>. It picks two microgenres at random and shows the titles that are in both, such as nuns and folk horror. Open it again for another two. On a TV, search for "surprise me".</p>
+    <p class="tip">You can also mix genres yourself in Stremio's search. Use the names of the microgenres, plain genres, countries, languages and years: "folk horror comedy", "bengali detectives", "vampires 1980s". If nothing fits every word, the row stays empty.</p>`],
   ["rate", "Rate and review a film", `<ol>
     <li>In Stremio, open the film. In the list of streams, choose <b>🍄 Mycelium</b>. A web page opens.</li>
     <li>Tap the stars. The left half of a star gives half a star. The rating saves at once.</li>

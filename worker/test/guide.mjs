@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { guideBody } from "../src/guide.js";
 
-const pages = ["pages", "diarypages"].map(f => readFileSync(`src/${f}.js`, "utf8")).join("\n");
+const pages = ["pages", "diarypages", "manifest"].map(f => readFileSync(`src/${f}.js`, "utf8")).join("\n");
 const outside = ["Add-ons", "Configure", "Discover", "Settings", "Data", "Export your data", "🍄 Mycelium"];   // Stremio's and Letterboxd's own names
 const html = guideBody({ token: "TOKEN" });
 const buttons = [...html.matchAll(/<b>([^<]+)<\/b>/g)].map(m => m[1]).filter(b => !outside.includes(b) && !b.endsWith("."));

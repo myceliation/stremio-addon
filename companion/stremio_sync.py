@@ -174,10 +174,6 @@ def maybe_sync(conn, max_age_s: int = 600) -> dict:
     return last
 
 
-def stored_auth_key(conn) -> str:
-    return kv_get(conn, "stremio_auth_key", "") or ""
-
-
 # ── Query for the Watch History tab ───────────────────────────────────────────
 
 def _status(r) -> str:

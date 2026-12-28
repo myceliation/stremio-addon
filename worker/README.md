@@ -61,6 +61,10 @@ Mycelium is everything the offline Stremio suite did, now as a hosted Stremio ad
 No torrents and no streams, so it's safe to host publicly and to list in Stremio's
 Community catalog.
 
+**Mixing genres.** Search for two or more genres ("folk horror comedy", "vampires 1980s") to see the titles
+that are in all of them, or open 🎲 Surprise me in Discover for two microgenres picked at random. The mixer's lists
+(`mixrows.sql`) are made from TMDB's data and are not in this repository. Without them the mixer uses TMDB's own tags.
+
 Step-by-step help is at https://mycelium.myceliation.workers.dev/guide.
 
 ## Your film diary

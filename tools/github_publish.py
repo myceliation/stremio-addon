@@ -16,7 +16,6 @@ Run from the Mycelium window (step 7) or:  python tools/github_publish.py
 import json
 import os
 import subprocess
-import sys
 import tempfile
 import time
 import urllib.error

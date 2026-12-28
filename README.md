@@ -129,10 +129,6 @@ All settings live in `config.py` and can be overridden by environment variables
 (or `.env`). See `.env.example` for the full list. Nothing sensitive is
 committed: `.env`, your library data, and the runtime database are gitignored.
 
-## Screenshots
-
-_Coming soon._ (See `docs/screenshots/`.)
-
 ## Subtitles that match the dub (optional tool)
 
 This is a separate tool with its own install. Nothing else here needs it.

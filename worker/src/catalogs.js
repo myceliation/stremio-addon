@@ -1,5 +1,6 @@
+import { namedGenres, crossing } from "./mixer.js";
 import { tmdb } from "./tmdb.js";
-import { MOVIE_GENRES, TV_GENRES, normalizeProviders, providerTarget, showName } from "./providers.js";
+import { MOVIE_GENRES, TV_GENRES, normalizeProviders, showName } from "./providers.js";
 import { MG_BY_ID, futureItems, FILED } from "./microgenres.js";
 import { today, daysAgo, cacheGet, cachePut, room } from "./util.js";
 
@@ -51,8 +52,8 @@ export const COUNTRY_NAMES = Object.keys(COUNTRIES_BY_NAME);
 // the longer list used by the war, prejudice and world families' Country dropdown
 export const WIDE_COUNTRIES = {
   "United States": "US", "United Kingdom": "GB", Ireland: "IE", Canada: "CA", Australia: "AU", "New Zealand": "NZ", France: "FR", Germany: "DE",
-  "East Germany": "DD", Italy: "IT", Spain: "ES", Portugal: "PT", Netherlands: "NL", Belgium: "BE", Austria: "AT", Switzerland: "CH", Sweden: "SE",
-  Denmark: "DK", Norway: "NO", Finland: "FI", Iceland: "IS", Poland: "PL", Czechia: "CZ|CS", Slovakia: "SK", Hungary: "HU", Romania: "RO",
+  "East Germany": "XG", Italy: "IT", Spain: "ES", Portugal: "PT", Netherlands: "NL", Belgium: "BE", Austria: "AT", Switzerland: "CH", Sweden: "SE",
+  Denmark: "DK", Norway: "NO", Finland: "FI", Iceland: "IS", Poland: "PL", Czechia: "CZ|XC", Slovakia: "SK", Hungary: "HU", Romania: "RO",
   Bulgaria: "BG", Greece: "GR", Serbia: "RS|YU", "Bosnia and Herzegovina": "BA", Croatia: "HR", Slovenia: "SI", Kosovo: "XK", Albania: "AL",
   Russia: "RU", "Soviet Union": "SU", Ukraine: "UA", Belarus: "BY", Georgia: "GE", Armenia: "AM", Azerbaijan: "AZ", Kazakhstan: "KZ",
   Turkey: "TR", Israel: "IL", Palestine: "PS", Lebanon: "LB", Syria: "SY", Jordan: "JO", Iraq: "IQ", Iran: "IR", "Saudi Arabia": "SA",
@@ -236,9 +237,11 @@ export const BUILDERS = {
   async mixer(type, extra, ctx, arg) {
     const q = extra.search || arg;
     if (!q) return null;
+    const own = await ownMix(type, q, extra, ctx);          // it names microgenres of ours ("folk horror comedy", "witches")
+    if (own) return own;
     let parsed = await parseMix(ctx.env, q, type, ctx.budget);
     if (!parsed) return null;
-    const { named = [], signal, ...rest } = parsed;
+    const { named = [], signal, unknown, ...rest } = parsed;
     // in Stremio's search, only answer descriptions ("slow 70s swedish horror"), not plain titles
     if (extra.fromSearch && !signal) return null;
     parsed = applyFilters(type, { ...extra, search: null }, rest);
@@ -259,11 +262,43 @@ export const BUILDERS = {
     // fallbacks, tried in order when a stricter version comes back empty
     const fallbacks = [];
     if (parsed.with_keywords && parsed.with_keywords.includes(",")) fallbacks.push({ ...parsed, with_keywords: parsed.with_keywords.replace(/,/g, "|") });
-    if (parsed.with_keywords && (parsed.with_genres || parsed.with_origin_country)) { const { with_keywords, ...rest } = parsed; fallbacks.push(rest); }
-    const searchable = parsed.with_genres || parsed.with_keywords || parsed.with_origin_country || parsed[`${type === "series" ? "first_air_date" : "primary_release_date"}.gte`];
+    // (one of your own genres is never left empty; a search says so rather than show films that lack the word you typed)
+    if (!extra.fromSearch && parsed.with_keywords && (parsed.with_genres || parsed.with_origin_country)) { const { with_keywords, ...rest } = parsed; fallbacks.push(rest); }
+    const searchable = parsed.with_genres || parsed.with_original_language || parsed.with_keywords || parsed.with_origin_country || parsed[`${type === "series" ? "first_air_date" : "primary_release_date"}.gte`];
     return { path: searchable ? path : null, params: parsed, fallbacks, ...(items.length ? { static: items } : {}) };
   },
 };
+
+// a search that names our own microgenres: the titles that are in all of them, narrowed by any plain genre, country or year
+async function ownMix(type, q, extra, ctx) {
+  const { ids, left } = await namedGenres(ctx.env, q, type);
+  if (!ids.length) return null;
+  const extraWords = left.toLowerCase().split(/\s+/).filter(w => w && !STOP.has(w));
+  const rest = extraWords.length ? await parseMix(ctx.env, left, type, ctx.budget) : {};
+  // a word nobody knows next to a single genre: probably a title ("Alien Romulus"), so the search stays quiet
+  if (extra.fromSearch && ids.length < 2 && extraWords.length && (!rest || rest.unknown)) return null;
+  const r = rest || {}, date = type === "series" ? "first_air_date" : "primary_release_date";
+  const from = +String(r[date + ".gte"] || "0").slice(0, 4), to = +String(r[date + ".lte"] || "9999").slice(0, 4), gs = String(r.with_genres || "").split(",").filter(Boolean), cs = String(r.with_origin_country || "").split("|").filter(Boolean);
+  const items = (await crossing(ctx.env, ids)).filter(x => {
+    const c = x.meta[0].split("|"), g = x.meta[1].split("|"), y = +x.year || 0;
+    return gs.every(k => g.includes(k)) && (!cs.length || cs.some(k => c.includes(k))) && (!(from || to < 9999) || (y >= from && y <= to));
+  });
+  // one genre: its own TMDB query carries on after the titles on file, with the same narrowing
+  if (ids.length === 1) {
+    const m = BUILDERS.microgenre(type, {}, ctx, ids[0]), p = { ...((m && m.params) || {}) };
+    let fits = !!(m && m.path && m.params);
+    if (gs.length) { if (/\|/.test(p.with_genres || "")) fits = false; else p.with_genres = [...new Set([...String(p.with_genres || "").split(",").filter(Boolean), ...gs])].join(","); }
+    if (cs.length) { if (p.with_origin_country) fits = false; else p.with_origin_country = cs.join("|"); }
+    if (r.with_original_language) { if (p.with_original_language) fits = false; else p.with_original_language = r.with_original_language; }
+    for (const k of [date + ".gte", date + ".lte"]) if (r[k]) { if (p[k]) fits = false; else p[k] = r[k]; }
+    if (r.with_keywords) { if (/\|/.test((p.with_keywords || "") + r.with_keywords)) fits = false; else p.with_keywords = [p.with_keywords, r.with_keywords].filter(Boolean).join(","); }
+    const st = r.with_keywords || r.with_original_language ? [] : items;     // those two can't be checked on the titles on file
+    const { "vote_count.gte": _, ...any } = p;                                 // nothing well known fits: the little-known ones too
+    if (fits) return { path: m.path, params: p, fallbacks: [any], ...(st.length ? { static: st } : {}) };
+    return st.length ? { static: st } : null;
+  }
+  return items.length ? { static: items } : null;
+}
 
 async function digitalSet(env, region, budget) {
   // titles already on digital/streaming in this region (one cache entry, rebuilt every 6h)
@@ -307,12 +342,15 @@ const COUNTRIES = {
   india: "IN", indian: "IN", bollywood: "IN", china: "CN", chinese: "CN", "hong kong": "HK", hk: "HK",
   taiwan: "TW", taiwanese: "TW", british: "GB", uk: "GB", english: "GB", irish: "IE", ireland: "IE",
   swedish: "SE", sweden: "SE", danish: "DK", denmark: "DK", norwegian: "NO", norway: "NO",
-  finnish: "FI", icelandic: "IS", russian: "RU", soviet: "SU", polish: "PL", czech: "CZ",
+  finnish: "FI", icelandic: "IS", russian: "RU", soviet: "SU", polish: "PL", czech: "CZ|XC", czechoslovak: "XC", czechoslovakian: "XC", "east german": "XG",
   hungarian: "HU", brazilian: "BR", brazil: "BR", argentine: "AR", argentinian: "AR", iranian: "IR",
   thai: "TH", turkish: "TR", australian: "AU", canadian: "CA", nigerian: "NG", nollywood: "NG",
   american: "US", greek: "GR", belgian: "BE", dutch: "NL", filipino: "PH", indonesian: "ID",
   egyptian: "EG", "south african": "ZA", nordic: "SE|DK|NO|FI|IS", scandinavian: "SE|DK|NO",
 };
+const LANGS = { bengali: "bn", bangla: "bn", hindi: "hi", tamil: "ta", telugu: "te", malayalam: "ml", kannada: "kn", marathi: "mr", punjabi: "pa", gujarati: "gu", urdu: "ur", nepali: "ne", sinhala: "si",
+  cantonese: "cn", mandarin: "zh", tibetan: "bo", vietnamese: "vi", khmer: "km", burmese: "my", malay: "ms", tagalog: "tl", persian: "fa", farsi: "fa", arabic: "ar", hebrew: "he", yiddish: "yi", kurdish: "ku",
+  georgian: "ka", armenian: "hy", kazakh: "kk", ukrainian: "uk", romanian: "ro", bulgarian: "bg", serbian: "sr", croatian: "hr", portuguese: "pt", catalan: "ca", basque: "eu", galician: "gl", welsh: "cy", swahili: "sw", yoruba: "yo", zulu: "zu" };
 const STOP = new Set(["movie", "movies", "film", "films", "series", "show", "shows", "tv", "about", "with",
   "and", "the", "a", "an", "of", "from", "in", "set", "that", "are", "is", "to", "for", "like", "on",
   "slow", "slowburn", "weird", "cool", "fun", "good", "great", "really", "very", "some", "kind", "type",
@@ -321,7 +359,7 @@ const STOP = new Set(["movie", "movies", "film", "films", "series", "show", "sho
   "endless", "awful", "terrible", "movies", "everything", "anything", "lots", "lot", "but", "or", "not", "just", "feel", "feels"]);
 // mood words TMDB has no keyword for, mapped to keyword groups that carry them
 const THEMES = [
-  [/\b(brutal|harrowing|dehumani[sz]\w*|atrocit\w*|genocid\w*|massacres?|war crimes?|horrors?|grim|unflinching|traumati[sz]\w*)\b/g,
+  [/\b(brutal|harrowing|dehumani[sz]\w*|atrocit\w*|genocid\w*|massacres?|war crimes?|horrors of|grim|unflinching|traumati[sz]\w*)\b/g,
     "1327|11872|14900|190351|212423|14546|9281"],
 ];
 
@@ -373,6 +411,11 @@ export async function parseMix(env, raw, type, budget) {
       q = q.replace(re, " ");
     }
   }
+  // languages TMDB can tell apart, most of them with few votes
+  for (const [k, v] of Object.entries(LANGS)) {
+    const re = new RegExp(`\\b${k}\\b`);
+    if (re.test(q) && !p.with_original_language) { p.with_original_language = v; if (p["vote_count.gte"] === 15) p["vote_count.gte"] = 3; q = q.replace(re, " "); }
+  }
   if (/\banime\b/.test(q)) { genres.add(16); p.with_original_language = "ja"; q = q.replace(/\banime\b/, " "); }
   // genres
   for (const w of q.split(/\s+/)) {
@@ -396,12 +439,12 @@ export async function parseMix(env, raw, type, budget) {
     if (i + 1 < words.length) found = await keywordId(env, `${words[i]} ${words[i + 1]}`, budget);
     if (found) { kwIds.push(found); i++; continue; }
     found = await keywordId(env, words[i], budget) || await keywordId(env, words[i].replace(/s$/, ""), budget);
-    if (found) kwIds.push(found);
+    if (found) kwIds.push(found); else p.unknown = true;
   }
   if (kwIds.length) p.with_keywords = kwIds.join(",");
   if (named.length) p.named = named.slice(0, 4);
-  p.signal = !!(genres.size || p.with_origin_country || p[`${dateKey}.gte`] || themed || ranked);
-  if (!genres.size && !kwIds.length && !p.with_origin_country && !p[`${dateKey}.gte`] && !named.length) return null;
+  p.signal = !!(genres.size || p.with_origin_country || p.with_original_language || p[`${dateKey}.gte`] || themed || ranked);
+  if (!genres.size && !kwIds.length && !p.with_origin_country && !p.with_original_language && !p[`${dateKey}.gte`] && !named.length) return null;
   return p;
 }
 

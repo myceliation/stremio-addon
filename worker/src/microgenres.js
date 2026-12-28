@@ -12,6 +12,7 @@ import { CURATED3 } from "./curated3.js";
 import { CURATED4 } from "./curated4.js";
 import { CURATED5 } from "./curated5.js";
 import { NEW_ROWS3 } from "./newrows3.js";
+import { NEW_ROWS14, AFI100 } from "./newrows14.js";
 import { CURATED6, ADD_ITEMS6, FUTURES_MORE2 } from "./curated6.js";
 import { CURATED7, ADD_ITEMS7 } from "./curated7.js";
 import { CURATED8, ADD_ITEMS8 } from "./curated8.js";
@@ -688,7 +689,7 @@ for (const [war, sides] of Object.entries(SIDE_PICKS)) {
 const TODAY_ = "today";
 const NAMED = new Set(MICROGENRES.map(x => x.type + "|" + x.name));
 for (const r of FAM2_MG) {
-  const items = r.items.map(([id, name, year]) => ({ id, name, year }));
+  const items = AFI100[r.id] ? AFI100[r.id].map(x => ({ ...x })) : r.items.map(([id, name, year]) => ({ id, name, year }));      // each AFI list in its own year's order
   if (r.family === "data") continue;            // lists other rows draw on (e.g. historic box-office bombs for Eras)
   if (r.family === "extra") {                    // more hand-picks for a row that already exists
     const m = MICROGENRES.find(x => x.id === r.id);
@@ -872,7 +873,7 @@ export function matchMicrogenres(type, info) {
 }
 // stored as "m533|id|id|": the prefix changes whenever the microgenre list does, so titles sorted
 // against an older list get sorted again
-export const MG_TAG = "m" + MICROGENRES.length + "i";   // change the letter whenever the matching rules change
+export const MG_TAG = "m" + MICROGENRES.length + "j";   // change the letter whenever the matching rules change
 export const mgString = ms => MG_TAG + "|" + ms.map(m => m.id).join("|") + (ms.length ? "|" : "");
 export const mgCurrent = mg => typeof mg === "string" && mg.startsWith(MG_TAG + "|");
 
@@ -1025,7 +1026,7 @@ function authorRows() {
 // new rows (newrows.js) and the Apocalypse family: the old end-of-the-world rows move in with them
 // (the first socionics rows and the kids-plus-adults science row were replaced by finer ones; their old ids point at those)
 const REPLACED = { "doc-kidscience": "doc-edu-kids", ...Object.fromEntries(["ile", "sei", "ese", "lii", "eie", "lsi", "sle", "iei", "see", "ili", "lie", "esi", "lse", "eii", "iee", "sli"].map(t => [`vb-soc-${t}`, `ty-${t}`])) };
-for (const r of [...NEW_ROWS, ...NEW_ROWS3, ...CURATED, ...CURATED2, ...CURATED3, ...CURATED4, ...CURATED5, ...CURATED6, ...CURATED7, ...CURATED8, ...CURATED9, ...CURATED10, ...authorRows()].filter(r => r.id !== "ar-youtubers-made" && !REPLACED[r.id])) {   // films made by YouTubers come as hits and misses
+for (const r of [...NEW_ROWS, ...NEW_ROWS3, ...NEW_ROWS14, ...CURATED, ...CURATED2, ...CURATED3, ...CURATED4, ...CURATED5, ...CURATED6, ...CURATED7, ...CURATED8, ...CURATED9, ...CURATED10, ...authorRows()].filter(r => r.id !== "ar-youtubers-made" && !REPLACED[r.id])) {   // films made by YouTubers come as hits and misses
   if (MG_BY_ID[r.id]) continue;
   const m = { ...r, ...(r.items ? { items: r.items.map(x => ({ ...x })) } : {}) };
   if (m.hidden) { m.long = m.tag = m.name; MG_BY_ID[m.id] = m; continue; }      // repeats another row: only older installs still open it
@@ -1165,7 +1166,8 @@ for (const [id, name, type, params] of [
     ["tv-workplace", "workplace-series"], ["normal-tv-anthologies", "anthology-films-series"], ["normal-tv-serial-killers", "serial-killers-series"], ["politics-series", "tv-life-politics"],
     ["farming-series", "tv-nat-farm"], ["wilderness-survival-series", "nat-survival"], ["movies-about-movies-series", "hollywood-on-hollywood-series"], ["era-firsts-series", "fi-tv"],
     ["novels-lit-series", "normal-tv-based-on-a-book"], ["tv-80s", "era-tv-1980s"], ["rom-telenovela", "wo-telenovelas"], ["wo-webtoon", "ad-webtoon-series"], ["pl-universities-series", "college-series"],
-    ["ani-adult-strange", "adult-animation"], ["ro-valentine", "hol-valentine"], ["pl-summer-camps-series", "hol-camp-series"], ["ad-bible", "bible-films"], ["hol-winter-series", "snowbound-series"]];
+    ["ani-adult-strange", "adult-animation"], ["ro-valentine", "hol-valentine"], ["pl-summer-camps-series", "hol-camp-series"], ["ad-bible", "bible-films"], ["hol-winter-series", "snowbound-series"],
+    ["vb-analog", "analog-horror"]];
   const idsOf = new Map();                       // every id that points at a row
   for (const id of Object.keys(MG_BY_ID)) { const l = idsOf.get(MG_BY_ID[id]); if (l) l.push(id); else idsOf.set(MG_BY_ID[id], [id]); }
   for (const [drop, keep] of SAME) {

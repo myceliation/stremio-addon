@@ -16,14 +16,13 @@ from flask import (
     Flask, render_template, request, redirect, url_for,
     flash, session, jsonify, g
 )
-from werkzeug.utils import secure_filename
 
-from config import FLASK_SECRET, ADDON_PUBLIC_URL, CATALOG_PAGE_SIZE, LIBRARY_PAGE_SIZE, STREMIO_SERVER_URL
+from config import FLASK_SECRET, ADDON_PUBLIC_URL, CATALOG_PAGE_SIZE
 from db.schema import init_db, get_connection
 import db.queries as Q
 from companion.csv_import import parse_imdb_csv, parse_letterboxd_csv
 from companion.url_import import scrape_list_url
-from companion.paste_import import parse_paste_text, _extract_candidates
+from companion.paste_import import _extract_candidates
 
 app = Flask(__name__)
 app.secret_key = FLASK_SECRET

@@ -7,7 +7,6 @@ gets its own installable add-on URL:
   http://localhost:7000/{profile_uuid}/manifest.json
 """
 
-import re
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from starlette.middleware.base import BaseHTTPMiddleware

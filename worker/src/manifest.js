@@ -4,12 +4,14 @@ import { normalizeProviders, showName } from "./providers.js";
 import { MICROGENRES, MG_BY_ID, FAMILIES, FAMILY_GROUPS, familyOf, familiesOf, MG_COUNT } from "./microgenres.js";
 import { LANGUAGES, LIST_SORTS, LIST_SHOW, TASTE_BASIS } from "./store.js";
 import { COUNTRY_NAMES, TMDB_SORTS, WIDE_COUNTRIES } from "./catalogs.js";
-import { warsFor, topicsFor, MADE_IN, SIDE_ALL, SIDE_OTHER, KINDS } from "./sides.js";
+import { warsFor, MADE_IN, SIDE_ALL, SIDE_OTHER, KINDS } from "./sides.js";
 
 export const ADDON_ID = "community.myceliation.mycelium";
-export const VERSION = "0.18.2";
+export const VERSION = "0.19.0";
 
 const skip = { name: "skip" };
+export const SURPRISE_ANY = "Any two genres";
+const SURPRISE_WITH = { movie: ["Horror", "Comedy", "Drama", "Thriller", "Crime", "Sci-Fi", "Fantasy", "Romance", "Action", "Animation"], series: ["Comedy", "Drama", "Crime", "Mystery", "Sci-Fi & Fantasy", "Action & Adventure", "Animation"] };
 // Phones and TVs: Stremio's Android, iOS and TV apps show only the dropdown called "genre". So in the add-ons
 // where the first choice is ours (a microgenre, a streaming service, a side in a war), that choice is sent as
 // "genre", and TMDB's own genre moves to "and" (shown on PC). fromPhones() turns a request back.
@@ -138,6 +140,8 @@ export function buildManifest(user, origin, lists = []) {
     ex[ex.length - 1] = { name: "sort_by", isRequired: true, options: TMDB_SORTS(type) };
     cats.push({ type, id: "browse", name: type === "series" ? "🔎 All series" : "🔎 All films", extra: ex });
   }
+  // 🎲 a random crossing of two microgenres, a new one each time (src/mixer.js). The choice is required, so it stays off Home.
+  for (const type of ["movie", "series"]) cats.push({ type, id: "surprise", name: "🎲 Surprise me", extra: [{ name: "genre", isRequired: true, options: [SURPRISE_ANY, ...SURPRISE_WITH[type]] }] });
   // every microgenre is browsable in Discover through the "Mycelium · Microgenres" add-ons (one per type)
   // Stremio's search: titles first (by name, exact matches on top), then the mixer and people rows, which stay quiet when
   // what you typed is a title ("Russian Ark" isn't a mix of Russian films; "May" isn't the actor called May)
@@ -262,7 +266,7 @@ export function mgParts(t) {
 /** Path of the microgenre add-on ("microgenres", "microgenres2", …) that holds a family. */
 export const mgPartPath = (t, fam) => { if (fam === "channels") return "allservices"; const i = mgParts(t === "series" ? "series" : "movie").findIndex(p => p.includes(fam)); return i > 0 ? `microgenres${i + 1}` : "microgenres"; };
 export const mgPartCount = t => mgParts(t === "series" ? "series" : "movie").length;
-const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"];
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
 export function microgenresManifest(user, origin, type, part = 1) {
   const t = type === "series" ? "series" : "movie";
   const fams = mgParts(t)[part - 1] || [];

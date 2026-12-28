@@ -3,7 +3,7 @@ Re-sorts your saved titles into the current microgenres in one go, from the TMDB
 (data/stremio.db + data/mycelium_keywords.jsonl), instead of Mycelium looking each of 19,000 titles up again.
 Run by step 3 (Add to Stremio) whenever the microgenre list has changed; or:  python tools/retag_microgenres.py
 """
-import json, os, sqlite3, sys, urllib.request
+import json, os, sqlite3, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
