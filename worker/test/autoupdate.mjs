@@ -46,6 +46,11 @@ assert.equal(accounts.keyA.addons[0].manifest.name, "cinemeta"); assert.equal(ac
 assert(!accounts.keyA.addons.some(x => x.transportUrl.includes("/subs/")));
 console.log("ok updated in place, other add-ons kept in order:", accounts.keyA.addons.length, "add-ons");
 let n = sets; await tick(); assert.equal(sets, n); console.log("ok nothing more to do for the same version");
+// copies made before December 2026 had three Home rows nobody chose: an update takes them out, and leaves chosen ones
+await person("keyR", { autoBuild: "old", microgenres: ["folk-horror", "cerebral-70s-scifi", "korean-thrillers"] }, t => [old(t)]);
+await person("keyQ", { autoBuild: "old", microgenres: ["folk-horror"] }, t => [old(t)]); await tick();
+const homeRows = k => mainOf(k).manifest.catalogs.filter(c => c.id.startsWith("mg.")).map(c => c.id);
+assert.deepEqual(homeRows("keyR"), []); assert.deepEqual(homeRows("keyQ"), ["mg.folk-horror"]); console.log("ok the old default rows go, chosen rows stay");
 
 await person("keyB", { autoBuild: "old" }, () => [other("cinemeta"), old("someothercopy")]);
 await person("keyC", { autoBuild: "old" }, () => [other("cinemeta")]);

@@ -154,6 +154,6 @@ export async function titleInfo(env, type, imdb) {
     imdb, kw: new Set(kws.map(k => k.id)), genres: new Set((d.genres || []).map(g => g.id)),
     lang: d.original_language || null, year: +((d.release_date || d.first_air_date || "").slice(0, 4)) || 0,
     countries: new Set([...(d.origin_country || []), ...((d.production_countries || []).map(c => c.iso_3166_1))]),
-    name: d.title || d.name, poster: d.poster_path ? IMG + d.poster_path : null,
+    name: d.title || d.name, overview: d.overview || "", networks: (d.networks || []).map(n => n.name), poster: d.poster_path ? IMG + d.poster_path : null,
   };
 }

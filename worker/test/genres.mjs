@@ -2,18 +2,33 @@
 import { MICROGENRES, MG_BY_ID, FAMILIES, FAMILY_GROUPS, familiesOf, mgByName, matchMicrogenres } from "../src/microgenres.js";
 import { CURATED10 } from "../src/curated10.js";
 import { mgPartCount, mgPartPath } from "../src/manifest.js";
+import { MOVED } from "../src/moved.js";
+import { mergeSettings } from "../src/store.js";
 const O = process.argv[2] || "http://127.0.0.1:8788", N = +(process.argv[3] || 90); let bad = 0;
 const ok = (c, m) => { if (!c) { bad++; console.log("FAIL", m); } };
 const grouped = FAMILY_GROUPS.flatMap(x => x[1]);
 for (const [f] of FAMILIES) ok(f === "channels" || grouped.includes(f), `family ${f} is in no add-on`);
-for (const r of CURATED10) { const m = MG_BY_ID[r.id]; ok(m, "missing " + r.id); if (m) ok(mgByName(m.name, m.type, r.family) === m, `${r.id}: its name "${m.name}" opens another row`); ok(r.allof || r.name.length <= 34, "long name " + r.name); }
+const SHOWN = CURATED10.filter(r => !r.hidden);
+for (const r of SHOWN) { const m = MG_BY_ID[r.id]; ok(m, "missing " + r.id); if (m) ok(mgByName(m.name, m.type, r.family) === m, `${r.id}: its name "${m.name}" opens another row`); ok(r.allof || r.name.length <= 34, "long name " + r.name); }
 ok(!matchMicrogenres("movie", { imdb: "x", kw: new Set(), genres: new Set([18]), lang: "bn", year: 2000, countries: new Set(["IN"]) }).some(m => m.browse), "plain rows must not tag titles");
+// installs from before 0.18.0: a list that has moved, and the three Home rows nobody asked for
+for (const [k, id] of Object.entries(MOVED)) { const [t, f, ...n] = k.split("|"); ok(mgByName(n.join("|"), t, f) === MG_BY_ID[id] && MG_BY_ID[id], "moved: " + k); }
+ok(FAMILIES.every(([f]) => !["bengal", "indialang", "hktw", "docsworld", "futures", "firsts", "versions", "news"].includes(f)), "a merged list is still shown");
+ok(!mergeSettings({ microgenres: ["folk-horror", "cerebral-70s-scifi", "korean-thrillers"] }).microgenres.length, "the old default rows still show");
+ok(mergeSettings({ microgenres: ["folk-horror"] }).microgenres.length === 1, "a row someone picked must stay");
+// titles TMDB has no tags for: filed by their words, never only by country; a story that isn't factual is left alone
+const say = (name, overview, networks, genres = [99]) => matchMicrogenres("series", { imdb: "tt0", kw: new Set(), genres: new Set(genres), lang: "en", year: 2002, countries: new Set(["US"]), name, overview, networks }).map(m => m.id);
+ok(say("The Most Extreme", "Counts down ten animals.", ["Animal Planet"]).includes("animals-docs-series"), "an untagged animal show is unsorted");
+ok(!say("The Serial Beast", "The hunt for a serial killer.", ["Netflix"]).includes("animals-docs-series"), "a crime show is filed under animals");
+ok(!say("Animal Kingdom", "A crime family of wolves.", ["TNT"], [18]).includes("animals-docs-series"), "a drama is filed under animal docs");
 const T = (await (await fetch(O + "/api/new", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).json()).token;
 const kb = {};
 for (const t of ["movie", "series"]) for (let i = 1; i <= mgPartCount(t); i++) { const s = await (await fetch(`${O}/${T}/microgenres${i > 1 ? i : ""}/${t}/manifest.json`)).text(); kb[t + i] = s.length; ok(s.length < 17500, `add-on ${t} ${i} is ${s.length} bytes`); }
 console.log("add-on sizes", JSON.stringify(kb));
+for (const [f, t, n] of [["bengal", "movie", "Feluda"], ["indialang", "movie", "Tamil: 1970s and 80s"], ["hktw", "series", "TVB classics"], ["docsworld", "movie", "Docs from France"], ["versions", "movie", "Alternate cuts"], ["bengal", "movie", "All"]]) {
+  const j = await (await fetch(`${O}/${T}/microgenres6/${t}/catalog/${t}/mgf.${f}/genre=${encodeURIComponent(n)}.json`)).json().catch(() => ({})); ok((j.metas || []).length > 3, `an older install's ${f} > ${n} opened empty`); }
 // every hand-picked and region row's first page, plus a spread of the others
-const step = Math.max(1, Math.floor(CURATED10.length / N)), pick = CURATED10.filter((r, i) => i % step === 0); let empty = 0;
+const step = Math.max(1, Math.floor(SHOWN.length / N)), pick = SHOWN.filter((r, i) => i % step === 0); let empty = 0;
 for (let i = 0; i < pick.length; i += 6) await Promise.all(pick.slice(i, i + 6).map(async r => { const m = MG_BY_ID[r.id];
   const res = await fetch(`${O}/${T}${"/" + mgPartPath(m.type, r.family)}/${m.type}/catalog/${m.type}/mgf.${r.family}/microgenre=${encodeURIComponent(m.name)}.json`); const j = await res.json().catch(() => ({}));
   const n = (j.metas || []).length; if (n < 4) { empty++; console.log("THIN", r.family, m.type, m.name, n, res.status); } }));

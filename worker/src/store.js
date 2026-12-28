@@ -58,8 +58,11 @@ export const DEFAULT_SETTINGS = {
   serviceRows: false,
   serviceHome: false,         // true: Home rows for the 6 biggest services where you live         // true: every streaming service gets its own Home row (extra "Services" add-ons)              // title pages list their microgenres (Mycelium serves the page, from Cinemeta)
 };
+// copies made before December 2026 were given these three Home rows without asking: a copy that still has exactly those
+// three never chose them, so they count as none
+const OLD_ROWS = "folk-horror,cerebral-70s-scifi,korean-thrillers";
 export const mergeSettings = s => ({
-  ...structuredClone(DEFAULT_SETTINGS), ...(s || {}),
+  ...structuredClone(DEFAULT_SETTINGS), ...(s || {}), ...(s && String(s.microgenres) === OLD_ROWS ? { microgenres: [] } : {}),
   rows: { ...DEFAULT_SETTINGS.rows, ...((s || {}).rows || {}) },
 });
 

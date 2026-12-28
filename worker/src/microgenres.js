@@ -1,4 +1,7 @@
 import { OLD_NAMES } from "./oldnames.js";
+import { MOVED } from "./moved.js";
+import { rowsFromWords } from "./plainwords.js";
+import { FACTUAL } from "./factual.js";
 import { SHORT25 } from "./shortnames.js";
 import { LONGER } from "./longer.js";
 import { STUDIO_TWINS } from "./studiotwins.js";
@@ -832,10 +835,10 @@ function pickedFor(id) {
 }
 export function matchMicrogenres(type, info) {
   const picked = pickedFor(info.imdb);
-  const out = [];
+  const out = []; let subject = false;      // subject: a pick or a tag says what it is about, not only where it was made
   for (const m of MICROGENRES) {
     if (m.type !== type || m.allof || m.browse || (m.family === "normal" && !(m.params || {}).with_keywords)) continue;   // plain genres are for browsing, not title pages; topics (spies, dragons, weddings) count
-    if (m.items && (m.future ? futureItems(m).some(x => x.id === info.imdb) : picked && picked.has(m))) { out.push(m); continue; }
+    if (m.items && (m.future ? futureItems(m).some(x => x.id === info.imdb) : picked && picked.has(m))) { out.push(m); subject = true; continue; }
     if (!m.params) continue;
     const p = m.params;
     if (!p.with_keywords && !p.with_genres && !p.with_original_language && !p.with_origin_country) continue;
@@ -851,7 +854,10 @@ export function matchMicrogenres(type, info) {
     if (gte && info.year < +gte.slice(0, 4)) continue;
     if (lte && info.year > +lte.slice(0, 4)) continue;
     out.push(m);
+    if (p.with_keywords && !m.catchall) subject = true;
   }
+  // no tags on TMDB: a factual title is filed by the words in its name and description
+  if (!subject && info.name && (info.genres.has(99) || info.genres.has(10764))) for (const id of rowsFromWords(type, info).reverse()) { const m = MG_BY_ID[id]; if (m && !out.includes(m)) out.unshift(m); }
   // "Everything else" is for titles no microgenre takes: a title filed anywhere specific gets none of them;
   // an unfiled one gets its families' catch-alls, and "Unsorted" only when no family's catch-all fits either
   const specific = out.some(m => !m.catchall);
@@ -866,7 +872,7 @@ export function matchMicrogenres(type, info) {
 }
 // stored as "m533|id|id|": the prefix changes whenever the microgenre list does, so titles sorted
 // against an older list get sorted again
-export const MG_TAG = "m" + MICROGENRES.length + "h";   // change the letter whenever the matching rules change
+export const MG_TAG = "m" + MICROGENRES.length + "i";   // change the letter whenever the matching rules change
 export const mgString = ms => MG_TAG + "|" + ms.map(m => m.id).join("|") + (ms.length ? "|" : "");
 export const mgCurrent = mg => typeof mg === "string" && mg.startsWith(MG_TAG + "|");
 
@@ -877,17 +883,17 @@ export const FAMILIES = [
   ["channels", "TV channels & originals"],
   // the basics and the canon, with the worst next to the eras
   ["normal", "Normal genres"], ["collections", "Collections & canons"], ["awards", "Festivals & awards"], ["favourites", "Famous people's picks"],
-  ["studios", "Studios"], ["authors", "Authors A–L"], ["authors2", "Authors M–Z"], ["adapted", "Adaptations & myths"], ["eras", "Eras by decade"], ["firsts", "Firsts"], ["razzies", "Razzies & the worst"],
+  ["studios", "Studios"], ["authors", "Authors A–L"], ["authors2", "Authors M–Z"], ["adapted", "Adaptations & myths"], ["eras", "Eras, decades & firsts"], ["razzies", "Razzies & the worst"],
   // genres and moods
-  ["horror", "Horror"], ["scifi", "Sci-fi & fantasy"], ["futures", "Futures"], ["crime", "Crime & thrillers"],
+  ["horror", "Horror"], ["scifi", "Sci-fi, futures & fantasy"], ["crime", "Crime & thrillers"],
   ["comedy", "Comedy & satire"], ["romance", "Love & relationships"], ["mood", "Moods, endings & form"], ["vibes", "Vibes & types"],
   ["cult", "Cult, camp & exploitation"], ["extreme", "Transgressive & extreme"], ["apocalypse", "Apocalypse & collapse"],
   // where it's from, who it's about, and what kind of thing it is
-  ["world", "World cinema"], ["pubtv", "Public TV worldwide"], ["docsworld", "Docs & nature by country"],
-  ["india", "India & South Asia"], ["bengal", "Bengal & Bangladesh"], ["indialang", "Indian languages & neighbours"], ["china", "China"], ["hktw", "Hong Kong & Taiwan"], ["prejudice", "Racism & propaganda"],
-  ["places", "Places & settings"], ["animation", "Animation"], ["anime", "Anime"], ["docs", "Documentaries"], ["shorts", "Shorts (and longs)"], ["versions", "Versions, cuts & remakes"],
+  ["world", "World cinema"], ["pubtv", "Public TV worldwide"], 
+  ["india", "India & South Asia"], ["china", "China, HK & Taiwan"], ["prejudice", "Racism & propaganda"],
+  ["places", "Places & settings"], ["animation", "Animation"], ["anime", "Anime"], ["docs", "Documentaries & news"], ["shorts", "Shorts, cuts & versions"],
   // subjects, then everything else
-  ["nature", "Nature & creatures"], ["arts", "Music, art & showbiz"], ["craft", "Filmmaking craft"], ["taught", "Taught in class"], ["sports", "Sports & games"], ["growing", "Family & growing up"], ["news", "News & current affairs"], ["holidays", "Holidays & seasons"],
+  ["nature", "Nature & creatures"], ["arts", "Music, art & showbiz"], ["craft", "Filmmaking craft"], ["taught", "Taught in class"], ["sports", "Sports & games"], ["growing", "Family & growing up"], ["holidays", "Holidays & seasons"],
   ["life", "Everything else"],
   // wars last, next to ⚔ Wars from every side
   ["war", "War, history & westerns"],
@@ -895,11 +901,10 @@ export const FAMILIES = [
 // the families come in six lumps; each lump is its own add-on in Stremio (so Discover's list keeps them together),
 // in this order: the basics, genres, where it's from, subjects and everything else, then war
 export const FAMILY_GROUPS = [
-  ["The basics & the canon", ["normal", "collections", "awards", "favourites", "studios", "eras", "firsts", "razzies", "authors", "authors2", "adapted"]],
-  ["Genres & moods", ["horror", "scifi", "futures", "apocalypse", "crime", "comedy", "romance", "mood", "vibes", "cult", "extreme"]],
-  ["Where it's from & what it is", ["world", "pubtv", "docsworld", "docs", "prejudice", "places", "animation", "anime", "shorts", "versions"]],
-  ["South Asia & the Chinese-speaking world", ["india", "bengal", "indialang", "china", "hktw"]],
-  ["Subjects & everything else", ["nature", "arts", "craft", "taught", "sports", "growing", "news", "holidays", "life"]],
+  ["The basics & the canon", ["normal", "collections", "awards", "favourites", "studios", "eras", "razzies", "authors", "authors2", "adapted"]],
+  ["Genres & moods", ["horror", "scifi", "apocalypse", "crime", "comedy", "romance", "mood", "vibes", "cult", "extreme"]],
+  ["Where it's from & what it is", ["world", "pubtv", "india", "china", "prejudice", "places", "animation", "anime", "docs", "shorts"]],
+  ["Subjects & everything else", ["nature", "arts", "craft", "taught", "sports", "growing", "holidays", "life"]],
   ["War, history & westerns", ["war"]],
 ];
 // a row's TMDB genre counts for its family when every title must have it ("27" or "27,53"); in an either-or list
@@ -1023,6 +1028,7 @@ const REPLACED = { "doc-kidscience": "doc-edu-kids", ...Object.fromEntries(["ile
 for (const r of [...NEW_ROWS, ...NEW_ROWS3, ...CURATED, ...CURATED2, ...CURATED3, ...CURATED4, ...CURATED5, ...CURATED6, ...CURATED7, ...CURATED8, ...CURATED9, ...CURATED10, ...authorRows()].filter(r => r.id !== "ar-youtubers-made" && !REPLACED[r.id])) {   // films made by YouTubers come as hits and misses
   if (MG_BY_ID[r.id]) continue;
   const m = { ...r, ...(r.items ? { items: r.items.map(x => ({ ...x })) } : {}) };
+  if (m.hidden) { m.long = m.tag = m.name; MG_BY_ID[m.id] = m; continue; }      // repeats another row: only older installs still open it
   MICROGENRES.push(m); MG_BY_ID[m.id] = m;
 }
 for (const [old, now] of Object.entries(REPLACED)) if (MG_BY_ID[now]) MG_BY_ID[old] = MG_BY_ID[now];
@@ -1201,6 +1207,22 @@ for (const [id, name, type, params] of [
   FAMILIES_CACHE.clear(); FAMILY_CACHE.clear();
 }
 
+// small lists that sit inside a bigger one (0.18.0). Their own "All" and "Everything else" go; the bigger list has both.
+export const INSIDE = { futures: "scifi", firsts: "eras", versions: "shorts", news: "docs", bengal: "india", indialang: "india", hktw: "china", docsworld: "docs" };
+for (let i = MICROGENRES.length - 1; i >= 0; i--) {
+  const m = MICROGENRES[i], fs = familiesOf(m);
+  if (!fs.some(f => INSIDE[f])) continue;
+  const now = [...new Set(fs.map(f => INSIDE[f] || f))], gone = (m.allof || m.catchall) && INSIDE[fs[0]];
+  m.family = now[0]; m.also = now.slice(1);
+  if (gone) { m.hidden = m.browse = true; m.long = m.tag = m.name; delete m.catchall; MICROGENRES.splice(i, 1); }
+}
+FAMILIES_CACHE.clear(); FAMILY_CACHE.clear();
+// "All" and "Everything else" of the two joined lists cover every place inside them
+for (const [f, cc] of [["india", "IN|PK|BD|LK|NP|BT|MV"], ["china", "CN|HK|TW|MO"]]) {
+  for (const m of MICROGENRES) if (m.family === f && m.catchall && m.params) m.params = { ...m.params, with_origin_country: cc };
+  const a = MG_BY_ID["all-" + f]; if (a && a.items && !a.params) a.params = { sort_by: "popularity.desc", with_origin_country: cc, "primary_release_date.lte": TODAY };
+}
+
 // "All of …": the first choice in every family, the whole family to scroll through (its catch-all's base query
 // without the exclusions), so you can browse a family without picking a niche first
 for (const t of ["movie", "series"]) {
@@ -1218,6 +1240,21 @@ for (const t of ["movie", "series"]) {
   }
 }
 
+// two lists whose "All" opened only a handful of titles: public TV (every broadcaster in the list), and extreme series (the picks of its rows)
+{
+  const ids = (t, k) => { const s = new Set(); for (const m of MICROGENRES) if (m.type === t && familyOf(m) === "pubtv" && m.params && m.params[k]) for (const v of m.params[k].split("|")) s.add(v); return [...s].join("|"); };
+  for (const [t, k, d] of [["movie", "with_companies", "primary_release_date.lte"], ["series", "with_networks", "first_air_date.lte"]]) {
+    const id = "all-pubtv" + (t === "series" ? "-series" : ""), params = { sort_by: "popularity.desc", [k]: ids(t, k), [d]: TODAY };
+    if (MG_BY_ID[id]) MG_BY_ID[id].params = params;
+    else { const m = { id, name: "All", type: t, family: "pubtv", allof: true, params }; MICROGENRES.push(m); MG_BY_ID[id] = m; }
+  }
+  const i = MICROGENRES.findIndex(m => m.id === "other-pubtv-series");      // three titles, all under their own broadcaster too
+  if (i >= 0) { MICROGENRES[i].hidden = true; MICROGENRES[i].long = MICROGENRES[i].tag = MICROGENRES[i].name; MICROGENRES.splice(i, 1); }
+  const x = MG_BY_ID["all-extreme-series"], seen = new Set(), lists = MICROGENRES.filter(m => m.type === "series" && familyOf(m) === "extreme" && m.items && !m.allof).map(m => m.items), items = [];
+  for (let n = 0; lists.some(l => l[n]); n++) for (const l of lists) if (l[n] && !seen.has(l[n].id)) { seen.add(l[n].id); items.push(l[n]); }
+  if (x && !x.items) x.items = items;
+}
+
 /** How many microgenres there are (not counting the "All" rows), for the install pages. */
 export const MG_COUNT = () => ({ all: MICROGENRES.filter(m => !m.allof).length, series: MICROGENRES.filter(m => !m.allof && m.type === "series").length });
 
@@ -1225,7 +1262,7 @@ export const MG_COUNT = () => ({ all: MICROGENRES.filter(m => !m.allof).length, 
 // (families are worked out from the long names first, so shortening never moves a row)
 export const NAME_MAX = 44;
 const FAM_SHORT = { normal: "Normal genres", collections: "Collections", awards: "Awards", favourites: "Favourites", eras: "Eras",
-  world: "World cinema", docsworld: "Docs by country", bengal: "Bengal", indialang: "Indian languages", hktw: "Hong Kong & Taiwan", china: "China, HK & Taiwan", india: "India & South Asia", prejudice: "Racism & prejudice", war: "War & history",
+  world: "World cinema", china: "China, HK & Taiwan", india: "India & South Asia", prejudice: "Racism & prejudice", war: "War & history",
   places: "Places", animation: "Animation", anime: "Anime", docs: "Documentaries", studios: "Studios", channels: "Channels",
   horror: "Horror", scifi: "Sci-fi & fantasy", futures: "Futures", crime: "Crime & thrillers", comedy: "Comedy", romance: "Love",
   mood: "Moods & form", cult: "Cult & camp", extreme: "Extreme", razzies: "The worst", nature: "Nature", arts: "Music & art",
@@ -1356,8 +1393,20 @@ export const TV_MAX = 34;   // aim for 25; a few say what they are in up to 34
 /** The row a dropdown choice means: by its TV name inside the family, else its long name, else a TV name only it has. */
 export function mgByName(name, type, fam) {
   if (!name) return null;
+  const was = MOVED[`${type}|${fam}|${name}`];             // where an older install's list and name point now
+  if (was && MG_BY_ID[was]) return MG_BY_ID[was];
   const pool = MICROGENRES.filter(x => !type || x.type === type);
   return (fam && pool.find(x => x.name === name && familiesOf(x).includes(fam)))
     || pool.find(x => x.long === name) || pool.find(x => x.tag === name) || pool.find(x => x.name === name)
     || MG_BY_ID[OLD_NAMES[type + "|" + name]] || null;      // a name from an older installed version
+}
+
+// a country's TV is "series", not "cinema"
+for (const m of MICROGENRES) if (m.type === "series" && familyOf(m) === "world") for (const k of ["name", "tag", "long"]) if (m[k]) m[k] = m[k].replace(/ cinema\b/, " series");
+// factual series that TMDB has no tags for (factual.js): they go after the hand-picked titles of the row their words point to
+export const FILED = new Set();
+for (const [id, list] of Object.entries(FACTUAL)) {
+  const m = MG_BY_ID[id]; if (!m) continue;
+  const has = new Set((m.items || []).map(x => x.id)); m.items ||= [];
+  for (const [i, name, year] of list) { FILED.add(i); if (!has.has(i)) m.items.push({ id: i, name, year }); }
 }

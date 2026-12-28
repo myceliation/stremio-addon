@@ -16,7 +16,7 @@ import * as I from "./importer.js";
 import { getUser, linkCreate, linkRead, datastoreMeta, datastorePut, libraryItem, reorderAddons, addonCollectionGet } from "./stremio.js";
 import { configurePage, importPage, actPage, sharePage, diaryHtml, guideHtml, historySetupPage, markPage, untaggedPage, LOGO_SVG, HISTORY_SVG, tileSvg } from "./pages.js";
 import { PROVIDERS, REGIONS, normalizeProviders, MOVIE_GENRES, TV_GENRES } from "./providers.js";
-import { MICROGENRES, MG_BY_ID, matchMicrogenres, mgString, mgCurrent, familyOf, FAMILIES, mgByName } from "./microgenres.js";
+import { MICROGENRES, MG_BY_ID, matchMicrogenres, mgString, mgCurrent, familyOf, FAMILIES, INSIDE, mgByName } from "./microgenres.js";
 import UI_PLUGIN from "./uiplugin.js";
 import { subtitlesRoute, retimeRoute, cleanSubs, maskSubs } from "./subtitles.js";
 
@@ -436,7 +436,7 @@ async function api(req, env, ctx, url, origin, user, p) {
     const items = (b.items || []).slice(0, 150).filter(x => /^tt\d+$/.test(x.id || ""));
     for (const x of items) if (Array.isArray(x.kw)) x.mg = mgString(matchMicrogenres(x.type === "series" ? "series" : "movie", {
       imdb: x.id, kw: new Set(x.kw.map(Number)), genres: new Set(genreIds(x.genres)), lang: x.lang || null,
-      year: +String(x.year || "").slice(0, 4) || 0, countries: new Set(x.countries || []) }));
+      year: +String(x.year || "").slice(0, 4) || 0, countries: new Set(x.countries || []), name: x.name || "" }));
     if (items.length) await S.upsertTitles(env, items);
     let added = 0, rated = 0;
     if (b.list && items.length) { if (!S.isListKey(b.list)) return json({ error: "bad list" }, 400); added = await S.addMany(env, user.uid, b.list, items); }
@@ -722,12 +722,12 @@ async function catalog(env, user, type, id, extra) {
       poster: x.poster || `https://images.metahub.space/poster/small/${x.id}/img`, releaseInfo: x.year || undefined }));
     if (!spec.path || picked.length >= 20) return picked;
     // after the hand-picked titles, the rest of TMDB's matches (on the same page when only a few were picked)
-    const sopts = { budget, exclude: canon ? excl : await S.excludedIds(env, user), alsoSkip: spec.static.map(x => x.id) };
+    const sopts = { budget, exclude: canon ? excl : await S.excludedIds(env, user), alsoSkip: [...spec.static.map(x => x.id), ...(spec.alsoSkip || [])] };
     let sp = spec.params;
     for (const alt of spec.fallbacks || []) { if ((await pagedCatalog(env, type, spec.path, sp, 0, sopts)).length) break; sp = alt; }
     return [...picked, ...(await pagedCatalog(env, type, spec.path, sp, Math.max(0, skip - st.length), sopts)).map(toMeta)];
   }
-  const opts = { budget, keep: spec.keep, exclude: kind === "rec" ? await S.savedIds(env, user.uid)
+  const opts = { budget, alsoSkip: spec.alsoSkip, keep: spec.keep, exclude: kind === "rec" ? await S.savedIds(env, user.uid)
     : await S.excludedIds(env, canon ? { ...user, settings: { ...user.settings, hideWatched: false } } : user) };
   let params = spec.params;
   for (const alt of spec.fallbacks || []) {
@@ -830,7 +830,7 @@ function tile(origin, T, user, id) {
   if (id === "myc:tool:lists") return { name: "Your lists", poster: `${origin}/tile/lists.svg`, action: "Open your named lists",
     url: `${base}/configure#lists`, description: "Make, rename and fill your own lists, and choose which ones show as rows." };
   if (id.startsWith("myc:fam:")) {
-    const fam = id.slice(8), f = FAMILIES.find(([k]) => k === fam);
+    const old = id.slice(8), fam = INSIDE[old] || old, f = FAMILIES.find(([k]) => k === fam);
     if (!f) return null;
     const hub = t => `stremio:///discover/${encodeURIComponent(`${base}/${mgPartPath(t, fam)}/${t}/manifest.json`)}/${t}/mgf.${fam}`;
     const n = MICROGENRES.filter(m => !m.allof && m.family === fam).length;
@@ -925,7 +925,7 @@ async function microgenresOf(env, type, id, meta = null) {
       poster: meta.poster, genres: meta.genres || [], lang: info && info.lang, mg }]);
     else await S.setTitleMg(env, id, type, mg);
   }
-  return mg.split("|").slice(1).filter(Boolean).map(x => MG_BY_ID[x]).filter(Boolean);
+  return mg.split("|").slice(1).filter(Boolean).map(x => MG_BY_ID[x]).filter(m => m && !m.hidden);
 }
 
 // ── every add-on of one copy, freshly built (step 3, Install everything, and the automatic updates all install this) ──

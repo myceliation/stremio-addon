@@ -1,6 +1,6 @@
 import { tmdb } from "./tmdb.js";
 import { MOVIE_GENRES, TV_GENRES, normalizeProviders, providerTarget, showName } from "./providers.js";
-import { MG_BY_ID, futureItems } from "./microgenres.js";
+import { MG_BY_ID, futureItems, FILED } from "./microgenres.js";
 import { today, daysAgo, cacheGet, cachePut, room } from "./util.js";
 
 const BIG = ["US", "GB", "DE", "FR", "CA", "AU", "JP", "KR", "IN", "BR", "ES", "IT", "NL", "SE", "MX"];
@@ -230,7 +230,7 @@ export const BUILDERS = {
     else base["vote_count.gte"] = Math.min(+base["vote_count.gte"] || 0, 10);
     const params = arg ? applyFilters(m.type, extra, base) : base;
     if (arg && extra.country && !COUNTRIES_BY_NAME[extra.country] && WIDE_COUNTRIES[extra.country]) params.with_origin_country = WIDE_COUNTRIES[extra.country];
-    return { path: `/discover/${kindOf(m.type)}`, params, ...(m.items ? { static: m.items } : {}) };   // hand-picked first, then TMDB
+    return { path: `/discover/${kindOf(m.type)}`, params, ...(m.items ? { static: m.items } : {}), ...(m.catchall ? { alsoSkip: [...FILED] } : {}) };   // hand-picked first, then TMDB
   },
 
   async mixer(type, extra, ctx, arg) {

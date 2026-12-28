@@ -7,7 +7,7 @@ import { COUNTRY_NAMES, TMDB_SORTS, WIDE_COUNTRIES } from "./catalogs.js";
 import { warsFor, topicsFor, MADE_IN, SIDE_ALL, SIDE_OTHER, KINDS } from "./sides.js";
 
 export const ADDON_ID = "community.myceliation.mycelium";
-export const VERSION = "0.17.0";
+export const VERSION = "0.18.1";
 
 const skip = { name: "skip" };
 // Phones and TVs: Stremio's Android, iOS and TV apps show only the dropdown called "genre". So in the add-ons
@@ -238,7 +238,7 @@ const sortFamCats = t => FAMILIES.map(([fam, label]) => {
     .sort((a, b) => byDropdown(a, b, fam)).map(m => m.name);
   return names.length ? { fam, cat: { type: t, id: `mgf.${fam}`, name: `${fam === "channels" ? "📺" : "🍄"} ${label}`, extra: [{ name: "microgenre", isRequired: true, options: names }, skip,
     { name: "genre", options: genreNames(t) }, { name: "year", options: years(t) },
-    ...(["prejudice", "war", "world", "china", "eras", "awards"].includes(fam) ? [{ name: "country", options: Object.keys(WIDE_COUNTRIES) }] : []), { name: "sort_by", options: SHORT_SORTS }] } } : null;
+    ...(["prejudice", "war", "world", "china", "eras", "awards", "docs", "nature"].includes(fam) ? [{ name: "country", options: Object.keys(WIDE_COUNTRIES) }] : []), { name: "sort_by", options: SHORT_SORTS }] } } : null;
 }).filter(Boolean);
 const PARTS = {};
 export function mgParts(t) {
