@@ -52,7 +52,7 @@ Mycelium is everything the offline Stremio suite did, now as a hosted Stremio ad
   install time and lists add-ons in install order. A button on the settings page refreshes
   Mycelium and Watch History in your account and can move them to the top, on every device.
 - **Discovery rows:** Popular this week, Only in cinemas,
-  New on digital, Hidden gems, about 4,700 microgenres (60 of them drawn from the author's own 17,000-title library: claymation, video nasties, canuxploitation, jidaigeki, tokusatsu, pre-Code, psychotronic…), your own described genres, a genre mixer in
+  New on digital, Hidden gems, about 4,400 microgenres (60 of them drawn from the author's own 17,000-title library: claymation, video nasties, canuxploitation, jidaigeki, tokusatsu, pre-Code, psychotronic…), your own described genres, a genre mixer in
   search, and Films by director / with actor.
 - **Optional Stremio connection:** a Watch history row, auto-merging finished titles into
   Watched, and copying any list into Stremio's own Library (Watched ones arrive marked

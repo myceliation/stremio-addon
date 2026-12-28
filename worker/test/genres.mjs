@@ -21,6 +21,7 @@ const say = (name, overview, networks, genres = [99]) => matchMicrogenres("serie
 ok(say("The Most Extreme", "Counts down ten animals.", ["Animal Planet"]).includes("animals-docs-series"), "an untagged animal show is unsorted");
 ok(!say("The Serial Beast", "The hunt for a serial killer.", ["Netflix"]).includes("animals-docs-series"), "a crime show is filed under animals");
 ok(!say("Animal Kingdom", "A crime family of wolves.", ["TNT"], [18]).includes("animals-docs-series"), "a drama is filed under animal docs");
+ok(!MICROGENRES.some(m => /^(Starring|Directed by) (?!women)/.test(m.name)), "one person's films are in a dropdown again");
 const T = (await (await fetch(O + "/api/new", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).json()).token;
 const kb = {};
 for (const t of ["movie", "series"]) for (let i = 1; i <= mgPartCount(t); i++) { const s = await (await fetch(`${O}/${T}/microgenres${i > 1 ? i : ""}/${t}/manifest.json`)).text(); kb[t + i] = s.length; ok(s.length < 17500, `add-on ${t} ${i} is ${s.length} bytes`); }
