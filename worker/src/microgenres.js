@@ -1250,8 +1250,9 @@ for (const t of ["movie", "series"]) {
     if (MG_BY_ID[id]) MG_BY_ID[id].params = params;
     else { const m = { id, name: "All", type: t, family: "pubtv", allof: true, params }; MICROGENRES.push(m); MG_BY_ID[id] = m; }
   }
-  const i = MICROGENRES.findIndex(m => m.id === "other-pubtv-series");      // three titles, all under their own broadcaster too
-  if (i >= 0) { MICROGENRES[i].hidden = true; MICROGENRES[i].long = MICROGENRES[i].tag = MICROGENRES[i].name; MICROGENRES.splice(i, 1); }
+  // three titles, all under their own broadcaster too; and Korean news, where nothing has the IMDb number Stremio needs
+  for (const id of ["other-pubtv-series", "news-kr"]) { const i = MICROGENRES.findIndex(m => m.id === id); if (i < 0) continue; MICROGENRES[i].hidden = true; MICROGENRES[i].long = MICROGENRES[i].tag = MICROGENRES[i].name; MICROGENRES.splice(i, 1); }
+  if (MG_BY_ID["normal-tv-news"]) MG_BY_ID["news-kr"] = MG_BY_ID["normal-tv-news"];             // an older install that still offers it opens all the news
   const x = MG_BY_ID["all-extreme-series"], seen = new Set(), lists = MICROGENRES.filter(m => m.type === "series" && familyOf(m) === "extreme" && m.items && !m.allof).map(m => m.items), items = [];
   for (let n = 0; lists.some(l => l[n]); n++) for (const l of lists) if (l[n] && !seen.has(l[n].id)) { seen.add(l[n].id); items.push(l[n]); }
   if (x && !x.items) x.items = items;
@@ -1400,7 +1401,7 @@ export function mgByName(name, type, fam) {
   const pool = MICROGENRES.filter(x => !type || x.type === type);
   return (fam && pool.find(x => x.name === name && familiesOf(x).includes(fam)))
     || pool.find(x => x.long === name) || pool.find(x => x.tag === name) || pool.find(x => x.name === name)
-    || MG_BY_ID[OLD_NAMES[type + "|" + name]] || null;      // a name from an older installed version
+    || MG_BY_ID[OLD_NAMES[type + "|" + name]] || (type === "series" && name === "News: Korea" && MG_BY_ID["news-kr"]) || null;      // a name from an older installed version
 }
 
 // a country's TV is "series", not "cinema"

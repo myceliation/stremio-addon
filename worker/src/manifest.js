@@ -4,10 +4,10 @@ import { normalizeProviders, showName } from "./providers.js";
 import { MICROGENRES, MG_BY_ID, FAMILIES, FAMILY_GROUPS, familyOf, familiesOf, MG_COUNT } from "./microgenres.js";
 import { LANGUAGES, LIST_SORTS, LIST_SHOW, TASTE_BASIS } from "./store.js";
 import { COUNTRY_NAMES, TMDB_SORTS, WIDE_COUNTRIES } from "./catalogs.js";
-import { warsFor, MADE_IN, SIDE_ALL, SIDE_OTHER, KINDS } from "./sides.js";
+import { warsFor, warDecade, MADE_IN, SIDE_ALL, SIDE_OTHER, KINDS } from "./sides.js";
 
 export const ADDON_ID = "community.myceliation.mycelium";
-export const VERSION = "0.19.0";
+export const VERSION = "0.19.1";
 
 const skip = { name: "skip" };
 export const SURPRISE_ANY = "Any two genres";
@@ -324,7 +324,7 @@ export function sidesManifest(user, origin, type) {
   const t = type === "series" ? "series" : "movie";
   const yrs = years(t).filter(y => y.endsWith("s")), sorts = { name: "sort_by", options: SHORT_SORTS }, kind = { name: "kind", options: KINDS };
   const cats = warsFor(t).map(w => ({ type: t, id: `war.${w.id}`, name: `⚔ ${w.name}`, extra: [
-    { name: "side", isRequired: true, options: [SIDE_ALL, ...w.shown.map(s => s[0]), ...(t === "movie" ? [SIDE_OTHER] : [])] }, kind, { name: "year", options: yrs }, sorts, skip] }));
+    { name: "side", isRequired: true, options: [SIDE_ALL, ...w.shown.map(s => s[0]), ...(t === "movie" ? [SIDE_OTHER] : [])] }, kind, { name: "year", options: yrs.filter(y => warDecade(w.id, y)) }, sorts, skip] }));
   cats.push({ type: t, id: "war.other", name: "⚔ Every other war & conflict", extra: [
     { name: "kind", isRequired: true, options: ["Films and documentaries", ...KINDS] }, { name: "country", options: Object.keys(MADE_IN) },
     { name: "year", options: yrs }, sorts, skip] });

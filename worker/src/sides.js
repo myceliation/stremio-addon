@@ -83,11 +83,16 @@ export const SIDE_ALL = "All sides", SIDE_OTHER = "Everyone else";
 export const KINDS = ["Documentaries", "Dramas & fiction"];
 const key = t => t === "series" ? "series" : "movie";
 
+// the decade each war's dropdown starts at: no films about a war come before it
+const SINCE = { ww1: 1910, spanish: 1930, sinojapanese: 1930, ww2: 1930, korea: 1950, algeria: 1950, vietnam: 1950, coldwar: 1940, troubles: 1960, israel: 1940, lebanon: 1970, indopak: 1940, iraniraq: 1980, sovafghan: 1970,
+  falklands: 1980, yugoslav: 1990, rwanda: 1990, gulfiraq: 1990, afghanistan: 1980, colombia: 1960, syria: 2010, karabakh: 1990, ukraine: 2010 };
+export const warDecade = (id, y) => parseInt(y, 10) >= (SINCE[id] || 0);
+
 /** Wars worth a row for this type, each with the sides that have something to show. */
 export function warsFor(type) {
   const t = key(type), i = t === "series" ? 3 : 2;
   return WARS.filter(w => w.n[t] >= (t === "series" ? 5 : 15))
-    .map(w => ({ ...w, shown: w.sides.filter(s => s[4] === true || s[i] >= (t === "series" ? 1 : 3)) }));
+    .map(w => ({ ...w, shown: w.sides.filter(s => t === "series" ? s[i] >= 2 : s[4] === true || s[i] >= 3) }));      // (the hand picks are films)
 }
 export const topicsFor = type => PREJUDICE.filter(p => p.n[key(type)] >= (key(type) === "series" ? 5 : 15));
 
@@ -112,7 +117,10 @@ export function sidesSpec(type, id, extra) {
     const picks = t === "movie" && !extra.kind && !extra.year ? Object.entries(SIDE_PICKS[w.id] || {})
       .filter(([label]) => !side || side === SIDE_ALL || label === side).flatMap(([, x]) => x.items)
       .map(([id, name, year]) => ({ id, name, year })) : [];
-    return { path, params: applyFilters(t, { year: extra.year, sort_by: extra.sort_by }, p), ...(picks.length ? { static: picks } : {}) };
+    const params = applyFilters(t, { year: extra.year, sort_by: extra.sort_by }, p);
+    // a small war has few titles with many votes: "Top rated" and "Hidden gems" then rank what there is
+    const { "vote_count.gte": floor, "vote_average.gte": _, ...any } = params;
+    return { path, params, ...(floor ? { fallbacks: [{ ...params, "vote_count.gte": 5 }, any] } : {}), ...(picks.length ? { static: picks } : {}) };
   }
   if (id === "war.other") {
     // every war and conflict the named rows don't cover
