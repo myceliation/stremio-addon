@@ -221,6 +221,7 @@ ${insideCard()}
       <label class="chk"><input type="checkbox" id="hideWatched"> Keep watched titles out of the Library row and Home's discovery rows (Popular, For you, Hidden gems…). Microgenres, studios, channels and streaming services in Discover always show everything.</label>
       <label class="chk"><input type="checkbox" id="hideIgnored"> Hide Ignore and Blacklist titles everywhere</label>
       <label class="chk"><input type="checkbox" id="shelveButton"> Show a “🍄 Mycelium” entry on every title (add or shelve)</label>
+      <label class="chk"><input type="checkbox" id="youtube"> Show “▶ YouTube” on every title: a link when the film is there, or a search for it</label>
       <label class="chk"><input type="checkbox" id="plainNames"> Plain row names, without emoji (for Samsung and LG TV apps that show empty boxes or odd symbols). Takes effect when the add-ons next update, or with Install everything below.</label>
       <label class="chk"><input type="checkbox" id="autoUpdate"> Update Mycelium in Stremio by itself when there's a new version (needs your Stremio account connected, above; otherwise a 🍄 “Update Mycelium” tile appears in the Mycelium row)</label>
       <label class="chk"><input type="checkbox" id="serviceHome"> Home rows for the 6 biggest streaming services where you live (every service is always in Discover → 📺 Streaming services; rows also appear as separate entries in Discover's list)</label>
@@ -285,7 +286,7 @@ ${insideCard()}
   <div class="row"><button class="btn primary" id="save" type="button">Save changes</button><button class="btn ghost" id="signout" type="button">Forget this browser</button>
     <button class="btn ghost" id="wipe" type="button" style="margin-left:auto;color:var(--danger)">Delete my Mycelium data</button></div>
 </div>
-<p class="tmdb">Film and series data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Not affiliated with Stremio.</p>
+<p class="tmdb">Film and series data from TMDB; short films and YouTube links from Wikidata. This product uses the TMDB API but is not endorsed or certified by TMDB. Not affiliated with Stremio.</p>
 </div>`;
   const script = `
 let token=${js(token)}||(()=>{try{return localStorage.getItem("mycelium_token")||""}catch{return""}})();
@@ -395,7 +396,7 @@ async function load(quiet){
   $("updateReady").classList.toggle("hidden",!state.updateReady);renderLists();showHist(!!state.historyConnected);
   if(quiet)return;
   document.querySelectorAll("[data-row]").forEach(c=>c.checked=!!s.rows[c.dataset.row]);
-  initServices(s);["hideIgnored","hideWatched","shelveButton"].forEach(k=>$(k).checked=!!s[k]);$("autoUpdate").checked=s.autoUpdate!==false;$("plainNames").checked=!!s.plainNames;$("mgLinks").checked=s.mgLinks!==false;$("countFavs").checked=s.countFavs!==false;$("shareReviews").checked=!!s.shareReviews;$("serviceRows").checked=!!s.serviceRows;$("serviceHome").checked=!!s.serviceHome;$("displayName").value=s.displayName||"";
+  initServices(s);["hideIgnored","hideWatched","shelveButton"].forEach(k=>$(k).checked=!!s[k]);$("autoUpdate").checked=s.autoUpdate!==false;$("youtube").checked=s.youtube!==false;$("plainNames").checked=!!s.plainNames;$("mgLinks").checked=s.mgLinks!==false;$("countFavs").checked=s.countFavs!==false;$("shareReviews").checked=!!s.shareReviews;$("serviceRows").checked=!!s.serviceRows;$("serviceHome").checked=!!s.serviceHome;$("displayName").value=s.displayName||"";
   {const sb=s.subs||{};$("subsOn").checked=!!sb.on;[1,2,3].forEach(i=>$("subsLang"+i).value=(sb.langs||[])[i-1]||"");$("subsPer").value=String(sb.per||4);document.querySelectorAll("[id^=subsKey_]").forEach(x=>x.value=(sb.keys||{})[x.id.slice(8)]||"");showSubs();}
   document.querySelectorAll("#mgs input").forEach(c=>c.checked=s.microgenres.includes(c.value));
   $("custom").innerHTML="";(s.custom||[]).forEach(customRow);
@@ -403,7 +404,7 @@ async function load(quiet){
 }
 $("save").onclick=async()=>{
   const regs=[...document.querySelectorAll("#regionsGrid input:checked")].map(c=>c.value);const home=$("homeRegion").value;
-  const s={regions:[home,...regs.filter(r=>r!==home)].filter(Boolean),hideIgnored:$("hideIgnored").checked,autoUpdate:$("autoUpdate").checked,plainNames:$("plainNames").checked,hideWatched:$("hideWatched").checked,shelveButton:$("shelveButton").checked,mgLinks:$("mgLinks").checked,countFavs:$("countFavs").checked,shareReviews:$("shareReviews").checked,serviceRows:$("serviceRows").checked,serviceHome:$("serviceHome").checked,displayName:$("displayName").value,
+  const s={regions:[home,...regs.filter(r=>r!==home)].filter(Boolean),hideIgnored:$("hideIgnored").checked,autoUpdate:$("autoUpdate").checked,plainNames:$("plainNames").checked,hideWatched:$("hideWatched").checked,shelveButton:$("shelveButton").checked,youtube:$("youtube").checked,mgLinks:$("mgLinks").checked,countFavs:$("countFavs").checked,shareReviews:$("shareReviews").checked,serviceRows:$("serviceRows").checked,serviceHome:$("serviceHome").checked,displayName:$("displayName").value,
     subs:{on:$("subsOn").checked,langs:[1,2,3].map(i=>$("subsLang"+i).value).filter(Boolean),per:+$("subsPer").value,keys:Object.fromEntries([...document.querySelectorAll("[id^=subsKey_]")].map(x=>[x.id.slice(8),x.value.trim()]))},
     rows:Object.fromEntries([...document.querySelectorAll("[data-row]")].map(c=>[c.dataset.row,c.checked])),
     providers:[...chosenProv.values()],

@@ -10,7 +10,7 @@ import { favourites, dailyFavourites } from "./favourites.js";
 import * as D from "./diary.js";
 import { AWARD_LISTS } from "./awards.js";
 const AWARD_IDS = new Set(AWARD_LISTS.map(a => a.id));
-import { pagedCatalog, newBudget, toMeta, imdbMap, tmdb, titleInfo } from "./tmdb.js";
+import { PAGE, pagedCatalog, newBudget, toMeta, imdbMap, tmdb, titleInfo } from "./tmdb.js";
 import * as S from "./store.js";
 import * as I from "./importer.js";
 import { getUser, linkCreate, linkRead, datastoreMeta, datastorePut, libraryItem, reorderAddons, addonCollectionGet } from "./stremio.js";
@@ -252,6 +252,9 @@ async function route(req, env, ctx, url, origin, p) {
 
   if (p[1] === "stream") {
     const type = p[2], id = (p[3] || "").replace(/\.json$/, "").split(":")[0];
+    if (!/^tt\d+$/.test(id)) return json({ streams: [] });
+    const tube = user.settings.youtube !== false ? await youtubeLinks(env, origin, T, type, id) : [];
+    if (!user.settings.shelveButton) return json({ streams: tube }, 200, { "cache-control": "no-store" });
     const st = (await S.membership(env, user.uid, [id]))[id];
     const lists = await S.getLists(env, user.uid);
     const names = st.lists.map(l => l === "library" ? "📚 Library" : l.startsWith("l:") ? "📋 " + ((lists.find(x => "l:" + x.lid === l) || {}).name || "list")
@@ -260,9 +263,14 @@ async function route(req, env, ctx, url, origin, p) {
       name: "🍄 Mycelium",
       title: [st.rating ? "You: " + (D.starText(st.rating.s) || "reviewed") : "", names.join("  ") || "Not in your lists", "Tap to rate, review, add or shelve"].filter(Boolean).join("\n"),
       externalUrl: `${origin}/${T}/act/${type}/${id}`,
-    }] }, 200, { "cache-control": "no-store" });
+    }, ...tube] }, 200, { "cache-control": "no-store" });
   }
 
+  // "Look for it on YouTube": YouTube's own search page, with the title and year filled in
+  if (p[1] === "yt" && /^tt\d+$/.test(p[3] || "")) {
+    const meta = await cinemetaMeta(p[2] === "series" ? "series" : "movie", p[3]), year = String((meta || {}).releaseInfo || "").slice(0, 4);
+    return Response.redirect("https://www.youtube.com/" + (meta && meta.name ? "results?search_query=" + encodeURIComponent([meta.name, year, p[2] === "series" ? "" : "full film"].filter(Boolean).join(" ")) : ""), 302);
+  }
   if (p[1] === "guide") return html(guideHtml({ token: T }));
   if (p[1] === "diary") return html(diaryHtml({ token: T }));
   if (p[1] === "act") {
@@ -461,7 +469,7 @@ async function api(req, env, ctx, url, origin, user, p) {
     if (!from || from.uid === user.uid) return json({ ok: false, error: "No Mycelium user has that share link." });
     // only choices are copied (rows, regions, services, genres, switches). Everything that belongs to a person stays with
     // that person: their name, what their library holds, their imports, and the subtitles add-on with its languages and keys
-    const SETUP = ["region", "regions", "rows", "providers", "microgenres", "custom", "hideIgnored", "hideWatched", "shelveButton", "mgLinks", "plainNames", "serviceRows", "serviceHome"];
+    const SETUP = ["region", "regions", "rows", "providers", "microgenres", "custom", "hideIgnored", "hideWatched", "shelveButton", "youtube", "mgLinks", "plainNames", "serviceRows", "serviceHome"];
     user.settings = { ...user.settings, ...Object.fromEntries(SETUP.filter(k => k in from.settings).map(k => [k, structuredClone(from.settings[k])])) };
     delete user.settings.homeServices; delete user.settings.homeServicesFor;      // worked out again for the new regions
     await S.saveSettings(env, user);
@@ -591,6 +599,7 @@ function sanitizeSettings(s, old = {}) {
   })).filter(c => c.query);
   out.rows = Object.fromEntries(Object.keys(S.DEFAULT_SETTINGS.rows).map(k => [k, !!(s.rows || {})[k]]));
   for (const k of ["hideIgnored", "hideWatched", "shelveButton", "serviceRows", "serviceHome"]) out[k] = !!s[k];
+  out.youtube = s.youtube !== false;
   out.mgLinks = s.mgLinks !== false;
   out.autoUpdate = s.autoUpdate !== false;
   out.plainNames = !!s.plainNames;
@@ -711,45 +720,64 @@ async function catalog(env, user, type, id, extra) {
     if (cu) spec = await BUILDERS.mixer(type, { ...extra, search: cu.query }, c);
   }
   if (!spec) return [];
+  // titles TMDB never tagged, sorted into this microgenre: after the picks of a hand-picked row, woven into TMDB's pages of the others
+  const own = kind === "mgf" && arg !== "mine" ? mgByName(extra.microgenre, type, arg) : kind === "mg" ? MG_BY_ID[arg] : null;
+  if (own && !own.future && (spec.path || spec.static)) {
+    const have = new Set((spec.static || []).map(x => x.id)), more = (await S.sortedItems(env, own.id)).filter(x => !have.has(x.id));
+    if (more.length) spec = spec.path ? { ...spec, more } : { ...spec, static: [...spec.static, ...more] };
+  }
   // with a dropdown filter picked, hand-picked titles can't be filtered by genre or country: use TMDB's results,
   // or (for rows that are only hand-picked) filter them by year
   // dropdown filters apply to the hand-picked titles too (their countries and genres are on file), then TMDB's
-  if (spec.static && (extra.genre || extra.year || extra.country || extra.sort_by)) {
+  if ((spec.static || spec.more) && (extra.genre || extra.year || extra.country || extra.sort_by)) {
     const y = String(extra.year || ""), dec = /^\d{3}0s$/.test(y);
     const gid = extra.genre ? String(genreId(type, extra.genre) || "") : "";
     const cc = extra.country ? String(COUNTRIES_BY_NAME[extra.country] || WIDE_COUNTRIES[extra.country] || "").split("|") : [];
-    spec.static = spec.static.filter(x => {
+    const fits = x => {
       const [c = "", g = ""] = x.meta || ITEM_META[x.id] || [];
       if (y && !(dec ? String(x.year || "").startsWith(y.slice(0, 3)) : String(x.year) === y)) return false;
       if (gid && !g.split("|").includes(gid)) return false;
       if (cc.length && cc[0] && !c.split("|").some(v => cc.includes(v))) return false;
       return true;
-    });
-    if (extra.sort_by === "Newest") spec.static.sort((a, b) => (+b.year || 0) - (+a.year || 0));
-    if (extra.sort_by === "Oldest") spec.static.sort((a, b) => (+a.year || 0) - (+b.year || 0));
-    if (!spec.static.length) delete spec.static;
+    };
+    for (const k of ["static", "more"]) if (spec[k]) {
+      spec[k] = spec[k].filter(fits);
+      if (extra.sort_by === "Newest") spec[k].sort((a, b) => (+b.year || 0) - (+a.year || 0));
+      if (extra.sort_by === "Oldest") spec[k].sort((a, b) => (+a.year || 0) - (+b.year || 0));
+      if (!spec[k].length) delete spec[k];
+    }
   }
   if (spec.static) {
     // hand-picked titles stay even when watched (only hidden/ignored ones go); TMDB's extras follow the usual rule
     const excl = await S.excludedIds(env, { ...user, settings: { ...user.settings, hideWatched: false } });
     const st = spec.static.filter(x => !excl.has(x.id));
-    const picked = st.slice(skip, skip + 100).map(x => ({ id: x.id, type, name: x.name, posterShape: "poster",
-      poster: x.poster || `https://images.metahub.space/poster/small/${x.id}/img`, releaseInfo: x.year || undefined }));
+    const picked = st.slice(skip, skip + 100).map(x => itemMeta(type, x));
     if (!spec.path || picked.length >= 20) return picked;
     // after the hand-picked titles, the rest of TMDB's matches (on the same page when only a few were picked)
-    const sopts = { budget, exclude: canon ? excl : await S.excludedIds(env, user), alsoSkip: [...spec.static.map(x => x.id), ...(spec.alsoSkip || [])] };
+    const sopts = { budget, exclude: canon ? excl : await S.excludedIds(env, user), alsoSkip: [...spec.static.map(x => x.id), ...(spec.more || []).map(x => x.id), ...(spec.alsoSkip || [])] };
     let sp = spec.params;
     for (const alt of spec.fallbacks || []) { if ((await pagedCatalog(env, type, spec.path, sp, 0, sopts)).length) break; sp = alt; }
-    return [...picked, ...(await pagedCatalog(env, type, spec.path, sp, Math.max(0, skip - st.length), sopts)).map(toMeta)];
+    return [...picked, ...await woven(type, at => pagedCatalog(env, type, spec.path, sp, at, sopts), Math.max(0, skip - st.length), (spec.more || []).filter(x => !excl.has(x.id)))];
   }
-  const opts = { budget, alsoSkip: spec.alsoSkip, keep: spec.keep, exclude: kind === "rec" ? await S.savedIds(env, user.uid)
+  const opts = { budget, alsoSkip: spec.more ? [...spec.more.map(x => x.id), ...(spec.alsoSkip || [])] : spec.alsoSkip, keep: spec.keep, exclude: kind === "rec" ? await S.savedIds(env, user.uid)
     : await S.excludedIds(env, canon ? { ...user, settings: { ...user.settings, hideWatched: false } } : user) };
   let params = spec.params;
   for (const alt of spec.fallbacks || []) {
     if ((await pagedCatalog(env, type, spec.path, params, 0, opts)).length) break;
     params = alt;
   }
-  return (await pagedCatalog(env, type, spec.path, params, skip, opts)).map(toMeta);
+  return woven(type, at => pagedCatalog(env, type, spec.path, params, at, opts), skip, (spec.more || []).filter(x => !opts.exclude.has(x.id)));
+}
+const itemMeta = (type, x) => ({ id: x.id, type, name: x.name, posterShape: "poster",
+  poster: x.poster || `https://images.metahub.space/poster/small/${x.id}/img`, releaseInfo: x.year || undefined });
+/** TMDB's pages with ten sorted titles after every twenty of its own; what is left of them comes when TMDB runs out. */
+async function woven(type, page, skip, more) {
+  if (!more.length) return (await page(skip)).map(toMeta);
+  const all = Math.ceil(more.length / 10) * PAGE + more.length;           // how many titles until the sorted ones are used up
+  if (skip >= all) return (await page(skip - more.length)).map(toMeta);
+  const n = Math.ceil(skip / (PAGE + 10)), got = await page(n * PAGE);
+  if (n && !got.length) return [];
+  return [...got.map(toMeta), ...more.slice(n * 10, got.length < PAGE ? undefined : n * 10 + 10).map(x => itemMeta(type, x))];
 }
 
 // 🔎 Titles: TMDB's title search (films or series), exact title matches first, then the best known
@@ -909,6 +937,15 @@ async function ui(req, url) {
 const GENRE_ID = { ...TV_GENRES, ...MOVIE_GENRES, "Science Fiction": 878, "TV Movie": 10770 };
 const genreIds = names => (names || []).map(n => (typeof n === "number" ? n : GENRE_ID[n])).filter(Boolean);
 
+/** Where a title is on YouTube: the video Wikidata lists for it, which can open there or play here, or a search. */
+async function youtubeLinks(env, origin, T, type, id) {
+  const y = await S.youtubeOf(env, id), name = "▶ YouTube";
+  if (!y) return [{ name, title: "Look for it on YouTube\nOpens a search there", externalUrl: `${origin}/${T}/yt/${type}/${id}` }];
+  const url = "https://www.youtube.com/watch?v=" + y.vid;
+  return y.store ? [{ name, title: "On YouTube Movies\nTo rent, buy or watch with ads, depending on your country", externalUrl: url }]
+    : [{ name, title: "It's on YouTube\nOpen it there", externalUrl: url }, { name, title: "It's on YouTube\nPlay it here", ytId: y.vid }];
+}
+
 async function cinemetaMeta(type, id) {
   const key = `cmeta:${type}:${id}`;
   const hit = await cacheGet(key);
@@ -942,6 +979,9 @@ async function microgenresOf(env, type, id, meta = null) {
       const r = await env.DB.prepare("SELECT DISTINCT row FROM cat_items WHERE row LIKE ? AND data LIKE ?").bind(`%|${type}`, `%"${id}"%`).all();
       for (const x of r.results || []) { const m = MG_BY_ID[x.row.split("|")[0]]; if (m && !found.includes(m)) found.push(m); }
     } catch { /* catalogues not loaded yet */ }
+    // microgenres it is in by its description or by Wikidata; the "everything else" rows then no longer apply
+    const read = (await S.sortedRowsOf(env, id)).map(x => MG_BY_ID[x]).filter(m => m && m.type === type && !found.includes(m));
+    if (read.length) { for (let i = found.length - 1; i >= 0; i--) if (found[i].catchall) found.splice(i, 1); found.unshift(...read); }
     mg = mgString(found);
     if (meta && meta.name) await S.upsertTitles(env, [{ id, type, name: meta.name, year: String(meta.releaseInfo || meta.year || "").slice(0, 4),
       poster: meta.poster, genres: meta.genres || [], lang: info && info.lang, mg }]);

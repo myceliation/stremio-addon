@@ -27,6 +27,10 @@ Mycelium is everything the offline Stremio suite did, now as a hosted Stremio ad
 - **A share page** of what you loved, liked and watched, which friends can also install as rows.
 - **Watch History** (`/history`): an optional separate add-on with just your Watched rows. Stremio
   now shows what you've watched by itself, so it's off unless you turn it on under Rows.
+- **A "▶ YouTube" entry on every title**: when a film's own video is on YouTube, Mycelium says so, and
+  you can open it there or play it in Stremio. For any other title it opens a YouTube search with the
+  name and year filled in. The list comes from Wikidata (CC0), and each video was checked on YouTube.
+  You can turn it off in settings.
 - **A "🍄 Mycelium" entry on every title**: add to Library, mark watched, shelve, put on any
   list. It works on PC, phone and TV.
 - **Discover add-ons** (installed by the Mycelium window's step 3, or the settings page's Update

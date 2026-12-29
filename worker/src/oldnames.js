@@ -1,5 +1,6 @@
 // Made for Guy. Generated: names that older installed versions show in their dropdowns, and the microgenre that holds those titles now.
-export const OLD_NAMES = {"movie|Dystopian futures":"dystopias",
+export const OLD_NAMES = {"series|Oldsploitation":"tv-grow-old",
+"movie|Dystopian futures":"dystopias",
 "movie|Heist films":"heists",
 "movie|Cold-blooded revenge":"revenge",
 "series|Nature docuseries":"nature-docs-series",

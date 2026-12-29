@@ -39,7 +39,8 @@ console.log(capture(["d1", "migrations", "apply", "mycelium", "--remote"], "y\n"
 
 // 2b. whole studio and channel catalogues (catalogues.sql): loaded again only when the file changed
 // and the genre mixer's lists (mixrows.sql, not in the repository: without it the mixer works from TMDB's tags alone)
-for (const [file, mark, what] of [["catalogues.sql", ".catalogues-loaded", "studio and channel catalogues"], ["mixrows.sql", ".mixrows-loaded", "genre mixer's lists"]]) {
+for (const [file, mark, what] of [["catalogues.sql", ".catalogues-loaded", "studio and channel catalogues"], ["mixrows.sql", ".mixrows-loaded", "genre mixer's lists"],
+  ["sorted.sql", ".sorted-loaded", "titles TMDB never tagged"], ["youtube.sql", ".youtube-loaded", "films on YouTube"]]) {
   if (!existsSync(file)) continue;
   const { createHash } = await import("crypto");
   const sum = createHash("sha1").update(readFileSync(file)).digest("hex");

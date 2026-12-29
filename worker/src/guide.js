@@ -37,6 +37,11 @@ const sections = link => [
     <li>Open ${link("configure", "settings")} and go to "Update Mycelium in Stremio, and put it first".</li>
     <li>Press <b>Update and move to the very top</b>, and approve the code if it asks for one.</li>
     <li>Close Stremio and open it again.</li></ol>`],
+  ["yt", "See if a film is on YouTube", `<ol>
+    <li>In Stremio, open the film and look for <b>▶ YouTube</b> in the list of streams.</li>
+    <li>If it says "It's on YouTube", choose whether to open it there or play it in Stremio.</li>
+    <li>If it says "Look for it on YouTube", it opens a search with the film's name and year filled in.</li></ol>
+    <p class="tip">Short films, silent films and older films are the most likely to be there. You can turn this off in ${link("configure", "settings")}.</p>`],
   ["mg", "Make your own microgenre", `<ol>
     <li>Open ${link("diary", "your film diary")} and choose <b>My microgenres</b>.</li>
     <li>Type a name, such as Swampcore, and press <b>Make it</b>.</li>

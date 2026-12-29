@@ -50,3 +50,5 @@ HANDOFF*.md
 # the genre mixer's lists: made from TMDB's data, only loaded into the database
 worker/mixrows.sql
 worker/.mixrows-loaded
+worker/.sorted-loaded
+worker/.youtube-loaded

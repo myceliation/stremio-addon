@@ -49,6 +49,7 @@ export const DEFAULT_SETTINGS = {
   hideIgnored: true,
   hideWatched: true,          // keep watched titles out of discovery rows and the Library row
   shelveButton: true,
+  youtube: true,              // title pages say when a film is on YouTube, and offer to look for it there
   subs: { on: false, langs: [], per: 4 },   // the separate Mycelium Subtitles add-on: off until you turn it on
   mgLinks: true,              // title pages list their microgenres (Mycelium serves the page, from Cinemeta)
   shareReviews: false,        // your ratings and reviews on your share page
@@ -207,6 +208,27 @@ export async function catalogueItems(env, key) {
   const items = out.map(([id, name, year, c, g]) => ({ id, name, year, meta: [c || "", g || ""] }));
   await cachePut(ck, items, 6 * 3600);
   return items;
+}
+
+/** Titles TMDB never tagged, that belong in this microgenre by their description or by Wikidata (sorted.sql), best known first. */
+export async function sortedItems(env, row) {
+  const ck = "sorted:3:" + row, hit = await cacheGet(ck);
+  if (hit) return hit;
+  let out = [];
+  try {
+    const r = await db(env).prepare("SELECT data FROM sorted_rows WHERE row=? ORDER BY part").bind(row).all();
+    for (const x of r.results || []) out.push(...JSON.parse(x.data));
+  } catch { return []; }                       // table not loaded yet
+  const items = out.map(([id, name, year, c, g]) => ({ id, name, year, meta: [c || "", g || ""] }));
+  await cachePut(ck, items, 6 * 3600);
+  return items;
+}
+export async function sortedRowsOf(env, id) {
+  try { const r = await db(env).prepare("SELECT rows FROM sorted_titles WHERE imdb=?").bind(id).first(); return r ? r.rows.split("|") : []; } catch { return []; }
+}
+/** The film's own video on YouTube, from Wikidata's list (youtube.sql): { vid, store } or null. store: YouTube's rent, buy or free-with-ads copy. */
+export async function youtubeOf(env, id) {
+  try { const r = await db(env).prepare("SELECT vid, store FROM yt_films WHERE imdb=?").bind(id).first(); return r || null; } catch { return null; }
 }
 
 export async function excludedIds(env, user) {
