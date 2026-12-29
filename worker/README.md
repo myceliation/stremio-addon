@@ -30,6 +30,9 @@ Mycelium is everything the offline Stremio suite did, now as a hosted Stremio ad
 - **A "▶ YouTube" entry on every title**: when a film's own video is on YouTube, Mycelium says so, and
   you can open it there or play it in Stremio. For any other title it opens a YouTube search with the
   name and year filled in. The list comes from Wikidata (CC0), and each video was checked on YouTube.
+- **Spiritual successors**: films and series by the same people as an earlier one, without being its
+  sequel, such as *King Kong* (2005) after *The Lord of the Rings*. The title's page says what it
+  follows and who made both. The people come from TMDB's credits.
   You can turn it off in settings.
 - **A "🍄 Mycelium" entry on every title**: add to Library, mark watched, shelve, put on any
   list. It works on PC, phone and TV.

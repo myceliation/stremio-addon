@@ -5,6 +5,7 @@ import { BUILD } from "./build.js";
 import { CAT_ROWS } from "./catrows.js";
 import { BUILDERS, genreId, COUNTRIES_BY_NAME, WIDE_COUNTRIES } from "./catalogs.js";
 import { ITEM_META } from "./itemmeta.js";
+import { SUCC_NOTES } from "./successors.js";
 import { syncAwards, awardItems } from "./awardsync.js";
 import { favourites, dailyFavourites } from "./favourites.js";
 import * as D from "./diary.js";
@@ -230,6 +231,8 @@ async function route(req, env, ctx, url, origin, p) {
         url: sideShown(m) ? `stremio:///discover/${encodeURIComponent(`${origin}/${T}/sides/${m.type}/manifest.json`)}/${m.type}/war.${m.side}?genre=${encodeURIComponent(SIDE_ALL)}`
           : `stremio:///discover/${encodeURIComponent(`${origin}/${T}/${mgPartPath(m.type, familyOf(m))}/${m.type}/manifest.json`)}/${m.type}/mgf.${familyOf(m)}?genre=${encodeURIComponent(m.name)}` }))];
     } catch { /* the page without microgenres */ }
+    // what it follows in spirit, or what followed it
+    if (SUCC_NOTES[id]) meta.description = `${SUCC_NOTES[id]}\n\n${meta.description || ""}`.trim();
     // your own rating, review and microgenres come first
     const mine = await D.mineLines(env, user.uid, id).catch(() => "");
     if (mine) meta.description = `${mine}\n\n${meta.description || ""}`.trim();
