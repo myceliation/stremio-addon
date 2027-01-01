@@ -8,6 +8,7 @@ import { ITEM_META } from "./itemmeta.js";
 import { SUCC_NOTES } from "./successors.js";
 import { FANEDITS } from "./fanedits.js";
 import { syncAwards, awardItems } from "./awardsync.js";
+import { syncFacts } from "./factsync.js";
 import { favourites, dailyFavourites } from "./favourites.js";
 import * as D from "./diary.js";
 import { AWARD_LISTS } from "./awards.js";
@@ -31,7 +32,7 @@ export default {
       const e2 = { ...env, DB: countingDB(env.DB) };
       const at = event.scheduledTime || Date.now();
       const job = async (name, f) => { try { console.log(name, JSON.stringify(await f())); } catch (e) { console.error(name, e && e.stack || e); } };
-      if (event.cron === "17 */2 * * *") await job("awards", () => syncAwards(e2));
+      if (event.cron === "17 */2 * * *") { if (new Date(at).getUTCHours() % 8 === 4) await job("facts", () => syncFacts(e2, at)); else await job("awards", () => syncAwards(e2)); }
       else if (event.cron === "47 */3 * * *") { await job("usage", () => countUsage(e2)); await job("favourites", () => dailyFavourites(e2)); }
       else if (await updateDay(e2, at)) await job("updates", () => autoUpdate(e2));
     }));

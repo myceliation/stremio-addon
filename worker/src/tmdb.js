@@ -15,7 +15,7 @@ export async function tmdb(env, path, params = {}, budget, ttl = 6 * 3600) {
   await cachePut(key, data, ttl);
   return data;
 }
-async function tmdbRaw(env, path, params) {
+export async function tmdbRaw(env, path, params) {
   spend();
   const r = await fetch(`${API}${path}?${new URLSearchParams({ ...params, api_key: env.TMDB_KEY })}`, { headers: { accept: "application/json" } });
   if (!r.ok) throw new Error(`TMDB ${r.status} ${path}`);

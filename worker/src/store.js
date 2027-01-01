@@ -1,5 +1,6 @@
 // Storage on Cloudflare D1 (SQLite). See migrations/0001_init.sql.
 import { randomId, cacheGet, cachePut } from "./util.js";
+import { factItems } from "./factsync.js";
 import { MG_TAG, mgByName } from "./microgenres.js";
 import { getUser, datastoreMeta, datastoreGet, cinemeta, likesAll, likeSend, setStremioWatched } from "./stremio.js";
 
@@ -213,13 +214,14 @@ export async function catalogueItems(env, key) {
 
 /** Titles TMDB never tagged, that belong in this microgenre by their description or by Wikidata (sorted.sql), best known first. */
 export async function sortedItems(env, row) {
-  const ck = "sorted:4:" + row, hit = await cacheGet(ck);
+  const ck = "sorted:5:" + row, hit = await cacheGet(ck);
   if (hit) return hit;
   let out = [];
   try {
     const r = await db(env).prepare("SELECT data FROM sorted_rows WHERE row=? ORDER BY part").bind(row).all();
     for (const x of r.results || []) out.push(...JSON.parse(x.data));
-  } catch { return []; }                       // table not loaded yet
+  } catch { /* table not loaded yet */ }
+  const known = new Set(out.map(x => x[0])); out = [...(await factItems(env, row)).filter(x => !known.has(x[0])), ...out];   // the weekly update's, newest first
   const items = out.map(([id, name, year, c, g]) => ({ id, name, year, meta: [c || "", g || ""] }));
   await cachePut(ck, items, 6 * 3600);
   return items;

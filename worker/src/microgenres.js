@@ -16,6 +16,8 @@ import { NEW_ROWS14, AFI100 } from "./newrows14.js";
 import { NEW_ROWS15, MORE15 } from "./newrows15.js";
 import { SUCC_ROWS, ANTE_ROWS } from "./successors.js";
 import { NEW_ROWS18, MORE18 } from "./newrows18.js";
+import { MORE19 } from "./fill19.js";
+import { NEW_ROWS19 } from "./rows19.js";
 import { CHANNELS18 } from "./channels18.js";
 import { FANEDIT_ROWS } from "./fanedits.js";
 import { CURATED6, ADD_ITEMS6, FUTURES_MORE2 } from "./curated6.js";
@@ -1034,7 +1036,7 @@ function authorRows() {
 export const FEEDS = { infochammel: { name: "InfoChammel", channel: "UCqxwJUhoXxqqqBepxcL1vUg", about: "Davy Force's satirical TV channel: teletext, infomercials and live shows that parody 500 channels of nothing. On YouTube since 2012. These are its newest videos, and they play here." } };
 const FEED_ROW = { id: "ch-infochammel", name: "InfoChammel", type: "series", family: "channels", feed: "infochammel", items: [] };
 const REPLACED = { "doc-kidscience": "doc-edu-kids", "oldsploitation-series": "tv-grow-old", ...Object.fromEntries(["ile", "sei", "ese", "lii", "eie", "lsi", "sle", "iei", "see", "ili", "lie", "esi", "lse", "eii", "iee", "sli"].map(t => [`vb-soc-${t}`, `ty-${t}`])) };
-for (const r of [...NEW_ROWS, ...NEW_ROWS3, ...NEW_ROWS14, ...NEW_ROWS15, ...SUCC_ROWS, ...ANTE_ROWS, ...NEW_ROWS18, ...CHANNELS18, ...FANEDIT_ROWS, FEED_ROW, ...CURATED, ...CURATED2, ...CURATED3, ...CURATED4, ...CURATED5, ...CURATED6, ...CURATED7, ...CURATED8, ...CURATED9, ...CURATED10, ...authorRows()].filter(r => r.id !== "ar-youtubers-made" && !REPLACED[r.id])) {   // films made by YouTubers come as hits and misses
+for (const r of [...NEW_ROWS, ...NEW_ROWS3, ...NEW_ROWS14, ...NEW_ROWS15, ...SUCC_ROWS, ...ANTE_ROWS, ...NEW_ROWS18, ...NEW_ROWS19, ...CHANNELS18, ...FANEDIT_ROWS, FEED_ROW, ...CURATED, ...CURATED2, ...CURATED3, ...CURATED4, ...CURATED5, ...CURATED6, ...CURATED7, ...CURATED8, ...CURATED9, ...CURATED10, ...authorRows()].filter(r => r.id !== "ar-youtubers-made" && !REPLACED[r.id])) {   // films made by YouTubers come as hits and misses
   if (MG_BY_ID[r.id]) continue;
   const m = { ...r, ...(r.items ? { items: r.items.map(x => ({ ...x })) } : {}) };
   if (m.hidden) { m.long = m.tag = m.name; MG_BY_ID[m.id] = m; continue; }      // repeats another row: only older installs still open it
@@ -1055,7 +1057,7 @@ for (const [old, now] of Object.entries(REPLACED)) if (MG_BY_ID[now]) MG_BY_ID[o
   // Growing old sits with Growing young, fat, thin, strong, weak and ????? too; addiction and disability rows are in both lists
   for (const id of ["aging", "tv-grow-old", "addiction", "addiction-series", "deaf"]) if (MG_BY_ID[id]) { const m = MG_BY_ID[id], fs = familiesOf(m); m.family = fs[0]; m.also = [...new Set([...fs.slice(1), "bodies"])]; }
   if (MG_BY_ID["tv-grow-old"]) MG_BY_ID["tv-grow-old"].short = "Growing old";
-  for (const [id, its] of [...Object.entries(MORE15), ...Object.entries(MORE18)]) { const m = MG_BY_ID[id], have = new Set((m.items || []).map(x => x.id)); m.items = [...(m.items || []), ...its.filter(x => !have.has(x.id))]; }
+  for (const [id, its] of [...Object.entries(MORE15), ...Object.entries(MORE18), ...Object.entries(MORE19)]) { const m = MG_BY_ID[id], have = new Set((m.items || []).map(x => x.id)); m.items = [...(m.items || []), ...its.filter(x => !have.has(x.id))]; }
   // the Adult Swim-style ones are parodies of public access; the real thing has its own row
   for (const id of ["cu-publicaccess", "cu-publicaccess-films"]) if (MG_BY_ID[id]) { MG_BY_ID[id].short = "Public access: parodies"; MG_BY_ID[id].name = "Public access parodies"; }
   // snips and snails (boys' gross-out cartoons) next to sugar and spice
