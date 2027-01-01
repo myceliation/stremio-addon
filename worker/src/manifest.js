@@ -7,7 +7,7 @@ import { COUNTRY_NAMES, TMDB_SORTS, WIDE_COUNTRIES } from "./catalogs.js";
 import { warsFor, warDecade, MADE_IN, SIDE_ALL, SIDE_OTHER, KINDS } from "./sides.js";
 
 export const ADDON_ID = "community.myceliation.mycelium";
-export const VERSION = "0.25.1";
+export const VERSION = "0.25.2";
 
 const skip = { name: "skip" };
 export const SURPRISE_ANY = "Any two genres";
