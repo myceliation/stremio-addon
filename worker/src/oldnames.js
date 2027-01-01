@@ -1,5 +1,10 @@
 // Made for Guy. Generated: names that older installed versions show in their dropdowns, and the microgenre that holds those titles now.
 export const OLD_NAMES = {"series|Oldsploitation":"tv-grow-old",
+"series|Boys' love (BL) series":"tv-rom-bl",
+"movie|Boys' love (BL) films":"tv-rom-bl-films",
+"series|Korean: boys' love and LGBTQ":"wd-korean-k-boys-love-and-lgbtq-series",
+"series|Japanese: boys' love and LGBTQ":"wd-japanese-k-boys-love-and-lgbtq-series",
+"series|Thai: boys' love and LGBTQ":"wd-thai-k-boys-love-and-lgbtq-series",
 "movie|Dystopian futures":"dystopias",
 "movie|Heist films":"heists",
 "movie|Cold-blooded revenge":"revenge",

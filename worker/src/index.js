@@ -6,6 +6,7 @@ import { CAT_ROWS } from "./catrows.js";
 import { BUILDERS, genreId, COUNTRIES_BY_NAME, WIDE_COUNTRIES } from "./catalogs.js";
 import { ITEM_META } from "./itemmeta.js";
 import { SUCC_NOTES } from "./successors.js";
+import { FANEDITS } from "./fanedits.js";
 import { syncAwards, awardItems } from "./awardsync.js";
 import { favourites, dailyFavourites } from "./favourites.js";
 import * as D from "./diary.js";
@@ -17,7 +18,7 @@ import * as I from "./importer.js";
 import { getUser, linkCreate, linkRead, datastoreMeta, datastorePut, libraryItem, reorderAddons, addonCollectionGet } from "./stremio.js";
 import { configurePage, importPage, actPage, sharePage, diaryHtml, guideHtml, historySetupPage, markPage, untaggedPage, LOGO_SVG, HISTORY_SVG, tileSvg } from "./pages.js";
 import { PROVIDERS, REGIONS, normalizeProviders, MOVIE_GENRES, TV_GENRES } from "./providers.js";
-import { MICROGENRES, MG_BY_ID, matchMicrogenres, mgString, mgCurrent, familyOf, FAMILIES, INSIDE, mgByName } from "./microgenres.js";
+import { MICROGENRES, MG_BY_ID, matchMicrogenres, mgString, mgCurrent, familyOf, FAMILIES, INSIDE, FEEDS, mgByName } from "./microgenres.js";
 import { namedGenres, surprise } from "./mixer.js";
 import UI_PLUGIN from "./uiplugin.js";
 import { subtitlesRoute, retimeRoute, cleanSubs, maskSubs } from "./subtitles.js";
@@ -231,12 +232,23 @@ async function route(req, env, ctx, url, origin, p) {
         url: sideShown(m) ? `stremio:///discover/${encodeURIComponent(`${origin}/${T}/sides/${m.type}/manifest.json`)}/${m.type}/war.${m.side}?genre=${encodeURIComponent(SIDE_ALL)}`
           : `stremio:///discover/${encodeURIComponent(`${origin}/${T}/${mgPartPath(m.type, familyOf(m))}/${m.type}/manifest.json`)}/${m.type}/mgf.${familyOf(m)}?genre=${encodeURIComponent(m.name)}` }))];
     } catch { /* the page without microgenres */ }
-    // what it follows in spirit, or what followed it
-    if (SUCC_NOTES[id]) meta.description = `${SUCC_NOTES[id]}\n\n${meta.description || ""}`.trim();
+    // what it follows in spirit, or what followed it: under the genres and the description
+    if (SUCC_NOTES[id]) meta.description = `${meta.description || ""}\n\n${SUCC_NOTES[id]}`.trim();
     // your own rating, review and microgenres come first
     const mine = await D.mineLines(env, user.uid, id).catch(() => "");
     if (mine) meta.description = `${mine}\n\n${meta.description || ""}`.trim();
     return json({ meta }, 200, { "cache-control": mine ? "max-age=60" : "max-age=600" });
+  }
+
+  if (p[1] === "meta" && (p[3] || "").startsWith("myc:tv:")) {
+    const meta = await feedMeta(origin, p[3].replace(/\.json$/, ""));
+    return meta ? json({ meta }, 200, { "cache-control": "max-age=1800" }) : json({ meta: null }, 404);
+  }
+  if (p[1] === "stream" && (p[3] || "").startsWith("myc:tv:")) {
+    const [, , key, vid] = p[3].replace(/\.json$/, "").split(":"), f = FEEDS[key];
+    if (!f || !/^[\w-]{11}$/.test(vid || "")) return json({ streams: [] });
+    return json({ streams: [{ name: "▶ YouTube", title: "Play it here", ytId: vid }, { name: "▶ YouTube", title: "Open it on YouTube", externalUrl: "https://www.youtube.com/watch?v=" + vid },
+      { name: "▶ YouTube", title: `All of ${f.name} on YouTube`, externalUrl: "https://www.youtube.com/channel/" + f.channel }] }, 200, { "cache-control": "max-age=3600" });
   }
 
   if (p[1] === "meta") {
@@ -256,7 +268,7 @@ async function route(req, env, ctx, url, origin, p) {
   if (p[1] === "stream") {
     const type = p[2], id = (p[3] || "").replace(/\.json$/, "").split(":")[0];
     if (!/^tt\d+$/.test(id)) return json({ streams: [] });
-    const tube = user.settings.youtube !== false ? await youtubeLinks(env, origin, T, type, id) : [];
+    const tube = [...(user.settings.youtube !== false ? await youtubeLinks(env, origin, T, type, id) : []), ...(user.settings.moreSites !== false ? siteLinks(origin, T, type, id) : [])];
     if (!user.settings.shelveButton) return json({ streams: tube }, 200, { "cache-control": "no-store" });
     const st = (await S.membership(env, user.uid, [id]))[id];
     const lists = await S.getLists(env, user.uid);
@@ -273,6 +285,11 @@ async function route(req, env, ctx, url, origin, p) {
   if (p[1] === "yt" && /^tt\d+$/.test(p[3] || "")) {
     const meta = await cinemetaMeta(p[2] === "series" ? "series" : "movie", p[3]), year = String((meta || {}).releaseInfo || "").slice(0, 4);
     return Response.redirect("https://www.youtube.com/" + (meta && meta.name ? "results?search_query=" + encodeURIComponent([meta.name, year, p[2] === "series" ? "" : "full film"].filter(Boolean).join(" ")) : ""), 302);
+  }
+  // the same on other video sites, and a web search for fan edits known by name
+  if (p[1] === "find" && SITES[p[2]] && /^tt\d+$/.test(p[4] || "")) {
+    const meta = await cinemetaMeta(p[3] === "series" ? "series" : "movie", p[4]), year = String((meta || {}).releaseInfo || "").slice(0, 4);
+    return Response.redirect(SITES[p[2]][1](encodeURIComponent([(meta || {}).name || "", p[2] === "archive" ? "" : year, p[2] === "fanedit" ? "fan edit " + String(FANEDITS[p[4]] || "").split(/[,:]/)[0] : ""].filter(Boolean).join(" "))), 302);
   }
   if (p[1] === "guide") return html(guideHtml({ token: T }));
   if (p[1] === "diary") return html(diaryHtml({ token: T }));
@@ -472,7 +489,7 @@ async function api(req, env, ctx, url, origin, user, p) {
     if (!from || from.uid === user.uid) return json({ ok: false, error: "No Mycelium user has that share link." });
     // only choices are copied (rows, regions, services, genres, switches). Everything that belongs to a person stays with
     // that person: their name, what their library holds, their imports, and the subtitles add-on with its languages and keys
-    const SETUP = ["region", "regions", "rows", "providers", "microgenres", "custom", "hideIgnored", "hideWatched", "shelveButton", "youtube", "mgLinks", "plainNames", "serviceRows", "serviceHome"];
+    const SETUP = ["region", "regions", "rows", "providers", "microgenres", "custom", "hideIgnored", "hideWatched", "shelveButton", "youtube", "moreSites", "mgLinks", "plainNames", "serviceRows", "serviceHome"];
     user.settings = { ...user.settings, ...Object.fromEntries(SETUP.filter(k => k in from.settings).map(k => [k, structuredClone(from.settings[k])])) };
     delete user.settings.homeServices; delete user.settings.homeServicesFor;      // worked out again for the new regions
     await S.saveSettings(env, user);
@@ -603,6 +620,7 @@ function sanitizeSettings(s, old = {}) {
   out.rows = Object.fromEntries(Object.keys(S.DEFAULT_SETTINGS.rows).map(k => [k, !!(s.rows || {})[k]]));
   for (const k of ["hideIgnored", "hideWatched", "shelveButton", "serviceRows", "serviceHome"]) out[k] = !!s[k];
   out.youtube = s.youtube !== false;
+  out.moreSites = s.moreSites !== false;
   out.mgLinks = s.mgLinks !== false;
   out.autoUpdate = s.autoUpdate !== false;
   out.plainNames = !!s.plainNames;
@@ -691,6 +709,7 @@ async function catalog(env, user, type, id, extra) {
   }
   else if (kind === "mgf") {                     // a family hub: the microgenre comes from its dropdown
     const m = arg === "mine" ? null : mgByName(extra.microgenre, type, arg);
+    if (m && m.feed) return skip ? [] : [feedTile(m.feed, await feedVideos(m.feed).catch(() => []))];
     if (m) { spec = BUILDERS.microgenre(type, extra, c, m.id); canon = true; }
     // a studio's or channel's whole catalogue, from Wikipedia's lists and Wikidata, before TMDB's own credits
     const catKeys = m ? [m.id, ...(m.aliases || [])].map(x => x + "|" + type).filter(k => CAT_ROWS.has(k)) : [];
@@ -947,6 +966,39 @@ async function youtubeLinks(env, origin, T, type, id) {
   const url = "https://www.youtube.com/watch?v=" + y.vid;
   return y.store ? [{ name, title: "On YouTube Movies\nTo rent, buy or watch with ads, depending on your country", externalUrl: url }]
     : [{ name, title: "It's on YouTube\nOpen it there", externalUrl: url }, { name, title: "It's on YouTube\nPlay it here", ytId: y.vid }];
+}
+
+/** Search buttons for other video sites; the fan-edit one only when an edit is known by name (fanedits.js). */
+const SITES = {
+  vimeo: ["Vimeo", q => "https://vimeo.com/search?q=" + q], bilibili: ["Bilibili", q => "https://search.bilibili.com/all?keyword=" + q],
+  dailymotion: ["Dailymotion", q => `https://www.dailymotion.com/search/${q}/videos`], archive: ["the Internet Archive", q => "https://archive.org/search?query=" + q],
+  fanedit: ["the web", q => "https://duckduckgo.com/?q=" + q],
+};
+function siteLinks(origin, T, type, id) {
+  const to = k => `${origin}/${T}/find/${k}/${type}/${id}`;
+  return [...(FANEDITS[id] ? [{ name: "✂ Fan edits", title: `${FANEDITS[id]}\nLook for them on the web`, externalUrl: to("fanedit") }] : []),
+    ...["vimeo", "bilibili", "dailymotion", "archive"].map(k => ({ name: "🔎 Search", title: `Look for it on ${SITES[k][0]}`, externalUrl: to(k) }))];
+}
+
+/** A YouTube channel shown as a TV channel: the newest videos in its own public feed (YouTube lists 15), kept for three hours. */
+async function feedVideos(key) {
+  const f = FEEDS[key], ck = "feed:1:" + key;
+  const hit = await cacheGet(ck);
+  if (hit) return hit;
+  spend();
+  const r = await fetch("https://www.youtube.com/feeds/videos.xml?channel_id=" + f.channel, { headers: { "user-agent": "made-for-guy/1.0" } });
+  if (!r.ok) return [];
+  const un = s => s.replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  const out = (await r.text()).split("<entry>").slice(1).map(e => ({ vid: (e.match(/<yt:videoId>([\w-]{11})</) || [])[1], title: un((e.match(/<title>([^<]*)</) || [])[1] || ""), at: (e.match(/<published>([^<]+)</) || [])[1] })).filter(x => x.vid);
+  if (out.length) await cachePut(ck, out, 3 * 3600);
+  return out;
+}
+const feedTile = (key, vids) => ({ id: "myc:tv:" + key, type: "series", name: FEEDS[key].name, posterShape: "poster", poster: vids[0] ? `https://i.ytimg.com/vi/${vids[0].vid}/hqdefault.jpg` : undefined, description: FEEDS[key].about });
+async function feedMeta(origin, id) {
+  const key = id.split(":")[2];
+  if (!FEEDS[key]) return null;
+  const vids = await feedVideos(key).catch(() => []);
+  return { ...feedTile(key, vids), background: origin + "/tile/bg.svg", videos: vids.map((v, i) => ({ id: `myc:tv:${key}:${v.vid}`, title: v.title, released: v.at, season: 1, episode: vids.length - i, thumbnail: `https://i.ytimg.com/vi/${v.vid}/mqdefault.jpg` })) };
 }
 
 async function cinemetaMeta(type, id) {

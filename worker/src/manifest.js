@@ -7,7 +7,7 @@ import { COUNTRY_NAMES, TMDB_SORTS, WIDE_COUNTRIES } from "./catalogs.js";
 import { warsFor, warDecade, MADE_IN, SIDE_ALL, SIDE_OTHER, KINDS } from "./sides.js";
 
 export const ADDON_ID = "community.myceliation.mycelium";
-export const VERSION = "0.22.0";
+export const VERSION = "0.23.0";
 
 const skip = { name: "skip" };
 export const SURPRISE_ANY = "Any two genres";
@@ -187,9 +187,9 @@ export function buildManifest(user, origin, lists = []) {
       + (dropped ? ` (${dropped} more streaming services are in the "Mycelium · Services" add-ons)` : ""),
     logo: origin + "/logo.svg",
     types: ["movie", "series"], idPrefixes: ["tt", "myc:"],
-    resources: ["catalog", s.mgLinks === false ? { name: "meta", types: ["movie"], idPrefixes: ["myc:"] }
+    resources: ["catalog", s.mgLinks === false ? { name: "meta", types: ["movie", "series"], idPrefixes: ["myc:"] }
         : { name: "meta", types: ["movie", "series"], idPrefixes: ["myc:", "tt"] },
-      { name: "stream", types: ["movie", "series"], idPrefixes: s.shelveButton || s.youtube !== false ? ["tt", "myc:"] : ["myc:"] }],
+      { name: "stream", types: ["movie", "series"], idPrefixes: s.shelveButton || s.youtube !== false || s.moreSites !== false ? ["tt", "myc:"] : ["myc:"] }],
     catalogs: cats,
     behaviorHints: { configurable: true, configurationRequired: false },
   };

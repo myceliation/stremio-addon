@@ -55,7 +55,7 @@ assert.equal((await j("api/diary", null, other)).length, 0); console.log("ok rat
 
 // in Stremio
 const meta = (await j("meta/movie/tt0084787.json")).meta;
-assert(meta.description.startsWith("You: ★★★★★ · watched 31 Oct 2025 (2 times)\n“Cold,"), meta.description); assert(meta.description.endsWith("Plot."));
+assert(meta.description.startsWith("You: ★★★★★ · watched 31 Oct 2025 (2 times)\n“Cold,"), meta.description); assert(meta.description.includes("Plot."));
 assert(!(await j("meta/movie/tt0084787.json", null, other)).meta.description.includes("You:"));
 const row = async x => (await j(`catalog/movie/rated${x ? "/" + x : ""}.json`)).metas.map(m => m.id);
 assert.deepEqual(await row(), ["tt0084787", "tt0070917"]); assert.deepEqual(await row("genre=" + encodeURIComponent("★★★★ and up")), ["tt0084787"]);

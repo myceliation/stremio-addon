@@ -10,7 +10,7 @@ export const mixWords = s => String(s || "").toLowerCase().normalize("NFKD").rep
   .map(w => w.length < 4 || /(ss|us|is|\d0s)$/.test(w) ? w : w.endsWith("ies") && w.length > 5 ? w.slice(0, -3) + "y" : /(ch|sh|x|ss|zz)es$/.test(w) ? w.slice(0, -2) : w.replace(/s$/, ""));
 
 async function rowData(env, row) {
-  const key = "mixrow:7:" + row, hit = await cacheGet(key);
+  const key = "mixrow:8:" + row, hit = await cacheGet(key);
   if (hit) return hit;
   let out = [];
   try {

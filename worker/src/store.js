@@ -49,6 +49,7 @@ export const DEFAULT_SETTINGS = {
   hideIgnored: true,
   hideWatched: true,          // keep watched titles out of discovery rows and the Library row
   shelveButton: true,
+  moreSites: true,            // search buttons for Vimeo, Bilibili, Dailymotion and the Internet Archive, and for known fan edits
   youtube: true,              // title pages say when a film is on YouTube, and offer to look for it there
   subs: { on: false, langs: [], per: 4 },   // the separate Mycelium Subtitles add-on: off until you turn it on
   mgLinks: true,              // title pages list their microgenres (Mycelium serves the page, from Cinemeta)
@@ -212,7 +213,7 @@ export async function catalogueItems(env, key) {
 
 /** Titles TMDB never tagged, that belong in this microgenre by their description or by Wikidata (sorted.sql), best known first. */
 export async function sortedItems(env, row) {
-  const ck = "sorted:3:" + row, hit = await cacheGet(ck);
+  const ck = "sorted:4:" + row, hit = await cacheGet(ck);
   if (hit) return hit;
   let out = [];
   try {
