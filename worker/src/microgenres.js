@@ -897,13 +897,13 @@ export const FAMILIES = [
   // genres and moods
   ["horror", "Horror"], ["scifi", "Sci-fi, futures & fantasy"], ["crime", "Crime & thrillers"],
   ["comedy", "Comedy & satire"], ["romance", "Love & relationships"], ["mood", "Moods, endings & form"], ["vibes", "Vibes & types"],
-  ["cult", "Cult, camp & exploitation"], ["extreme", "Transgressive & extreme"], ["apocalypse", "Apocalypse & collapse"],
+  ["cult", "Cult, camp & exploitation"], ["extreme", "Transgressive & extreme"], ["apocalypse", "Disaster & apocalypse"],
   // where it's from, who it's about, and what kind of thing it is
   ["world", "World cinema"], ["pubtv", "Public TV worldwide"], 
   ["india", "India & South Asia"], ["china", "China, HK & Taiwan"], ["prejudice", "Racism & propaganda"],
   ["places", "Places & settings"], ["animation", "Animation"], ["anime", "Anime"], ["docs", "Documentaries & news"], ["shorts", "Shorts, cuts & versions"],
   // subjects, then everything else
-  ["nature", "Nature & creatures"], ["arts", "Music, art & showbiz"], ["craft", "Filmmaking craft"], ["taught", "Taught in class"], ["sports", "Sports & games"], ["growing", "Family & growing up"], ["bodies", "Bodies & hard lives"], ["holidays", "Holidays & seasons"],
+  ["nature", "Nature & creatures"], ["arts", "Music, art & showbiz"], ["craft", "Filmmaking craft"], ["taught", "Taught in class"], ["sports", "Sports & games"], ["growing", "Family & growing up"], ["bodies", "Body, mind & hard lives"], ["holidays", "Holidays & seasons"],
   ["life", "Everything else"],
   // wars last, next to ⚔ Wars from every side
   ["war", "War, history & westerns"],
@@ -1289,7 +1289,7 @@ const FAM_SHORT = { normal: "Normal genres", collections: "Collections", awards:
   places: "Places", animation: "Animation", anime: "Anime", docs: "Documentaries", studios: "Studios", channels: "Channels",
   horror: "Horror", scifi: "Sci-fi & fantasy", futures: "Futures", crime: "Crime & thrillers", comedy: "Comedy", romance: "Love",
   mood: "Moods & form", cult: "Cult & camp", extreme: "Extreme", razzies: "The worst", nature: "Nature", arts: "Music & art",
-  sports: "Sports & games", growing: "Growing up & old", bodies: "Bodies & hard lives", life: "Everything else", apocalypse: "Apocalypse", shorts: "Shorts", versions: "Versions", vibes: "Vibes", pubtv: "Public TV", news: "News", firsts: "Firsts", craft: "Craft", taught: "Taught in class", holidays: "Holidays", authors: "Authors", authors2: "Authors", adapted: "Adaptations" };
+  sports: "Sports & games", growing: "Growing up & old", bodies: "Body, mind & hard lives", life: "Everything else", apocalypse: "Disaster & apocalypse", shorts: "Shorts", versions: "Versions", vibes: "Vibes", pubtv: "Public TV", news: "News", firsts: "Firsts", craft: "Craft", taught: "Taught in class", holidays: "Holidays", authors: "Authors", authors2: "Authors", adapted: "Adaptations" };
 const SHORTER = {
   "ai-minds": "AI and thinking machines", "comic-adaptations-indie": "Comic adaptations, not superheroes",
   "canuxploitation": "Canuxploitation: Canadian tax-shelter films", "war-israel": "Israel, Palestine and the Arab–Israeli wars",

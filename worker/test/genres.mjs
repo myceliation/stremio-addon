@@ -24,7 +24,7 @@ ok(!say("Animal Kingdom", "A crime family of wolves.", ["TNT"], [18]).includes("
 ok(!MICROGENRES.some(m => /^(Starring|Directed by) (?!women)/.test(m.name)), "one person's films are in a dropdown again");
 const T = (await (await fetch(O + "/api/new", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).json()).token;
 const kb = {};
-for (const t of ["movie", "series"]) for (let i = 1; i <= mgPartCount(t); i++) { const s = await (await fetch(`${O}/${T}/microgenres${i > 1 ? i : ""}/${t}/manifest.json`)).text(); kb[t + i] = s.length; ok(s.length < 17500, `add-on ${t} ${i} is ${s.length} bytes`); }
+for (const t of ["movie", "series"]) for (let i = 1; i <= mgPartCount(t); i++) { const s = await (await fetch(`${O}/${T}/microgenres${i > 1 ? i : ""}/${t}/manifest.json`)).text(); kb[t + i] = s.length; ok(s.length < 17500, `add-on ${t} ${i} is ${s.length} bytes`); ok((JSON.parse(s).catalogs || []).length > 0, `add-on ${t} ${i} did not open: ${s.slice(0, 60)}`); }
 console.log("add-on sizes", JSON.stringify(kb));
 for (const [f, t, n] of [["bengal", "movie", "Feluda"], ["indialang", "movie", "Tamil: 1970s and 80s"], ["hktw", "series", "TVB classics"], ["docsworld", "movie", "Docs from France"], ["versions", "movie", "Alternate cuts"], ["bengal", "movie", "All"]]) {
   const j = await (await fetch(`${O}/${T}/microgenres6/${t}/catalog/${t}/mgf.${f}/genre=${encodeURIComponent(n)}.json`)).json().catch(() => ({})); ok((j.metas || []).length > 3, `an older install's ${f} > ${n} opened empty`); }

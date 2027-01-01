@@ -95,7 +95,10 @@ await get(`/${a.token}/catalog/movie/list.library.json`); await get(`/${g.token}
 assert.equal(seen(a), day); assert.equal(seen(g), day);
 sql.prepare("UPDATE users SET seen=? WHERE uid=?").run(day - 7, f.uid);      // eight days ago counting today: not in the week
 const w = []; await worker.scheduled({ cron: "47 */3 * * *", scheduledTime: clock }, env, { waitUntil: p => w.push(p) }); await Promise.all(w);
-assert.deepEqual(await (await get("/api/usage")).json(), { week: 2, since: day, days: 1 });
+assert.deepEqual(await (await get("/api/usage")).json(), { week: 2, today: 2, since: day, days: 1 });
+assert.match(await (await get("/usage.svg")).text(), /2 copies/); assert.match(await (await get("/configure")).text(), /id="usage"/); assert.match(await (await get("/history")).text(), /id="usage"/);
+sql.prepare("UPDATE users SET seen=? WHERE uid=?").run(day - 1, g.uid); assert.equal((await (await get("/api/usage")).json()).today, 2, "a fresh count is kept for ten minutes");
+sql.prepare("UPDATE site_stats SET v=json_set(v, '$.at', 0) WHERE k='usage'").run(); const again = await (await get("/api/usage")).json(); assert.equal(again.today, 1); assert.equal(again.week, 2); assert.equal(again.at, undefined);
 console.log("ok usage: two copies counted, only the day kept");
 
 // settings are stored small, and come back whole

@@ -134,11 +134,21 @@ function insideCard() {
   </ul>${lumps}</section>`;
 }
 
+// the live count of copies in use, on both setup pages; asked again every five minutes while the page is open
+const USAGE_JS = `function usage(){fetch("/api/usage").then(r=>r.json()).then(u=>{if(!u.week)return;
+  $("usage").innerHTML="🍄 <b>"+u.week.toLocaleString("en")+"</b> "+(u.week===1?"copy":"copies")+" of Mycelium used in Stremio "+(u.days>=7?"in the last 7 days":"since "+new Date(u.since*864e5).toLocaleDateString("en",{day:"numeric",month:"long",timeZone:"UTC"}))+(u.today?", <b>"+u.today.toLocaleString("en")+"</b> today":"");$("usage").classList.remove("hidden")}).catch(()=>{})}
+usage();setInterval(usage,3e5);`;
+/** The same count as a badge, for the GitHub page. */
+export function usageSvg(u) {
+  const a = "used in Stremio this week", b = (u.week || 0).toLocaleString("en") + (u.week === 1 ? " copy" : " copies"), w = 168, v = 16 + b.length * 7;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w + v}" height="22" role="img" aria-label="${b} ${a}"><title>${b} ${a}</title><rect width="${w + v}" height="22" rx="4" fill="#3b3b3b"/><path d="M${w} 0h${v - 4}a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H${w}z" fill="#5f52c9"/><g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" text-anchor="middle"><text x="${w / 2}" y="15">${a}</text><text x="${w + v / 2}" y="15">${b}</text></g></svg>`;
+}
+
 export function configurePage({ origin, providers, regions, microgenres, token = "" }) {
   const body = `<div class="wrap">
 <h1><img src="/logo.svg" alt="">Mycelium</h1>
 <p class="lead">Your library, your own lists, watched and shelves, living inside Stremio, with Stremio's own Like and Love buttons feeding Loved and Liked. Paste or link any Letterboxd, IMDb, TMDB or Wikipedia list and it's scraped into whichever list you choose. Plus streaming-service rows, an honest Popular and In cinemas, ${MG_COUNT().all.toLocaleString("en")} microgenres and a genre mixer in search. <a href="/${token ? token + "/" : ""}guide">How to use Mycelium</a></p>
-<p class="note hidden" id="usage" title="A copy counts when Stremio opens a row, title page or subtitle from it. Mycelium notes only the last day each copy was used."></p>
+<p class="hidden" id="usage" style="display:inline-block;margin:0 0 18px;padding:8px 14px;border:1px solid var(--border);border-radius:999px" title="A copy counts when Stremio opens a row, title page or subtitle from it. One copy can serve a whole household. Mycelium notes only the last day each copy was used."></p>
 
 <section class="card" id="signin">
   <h2>Get started</h2>
@@ -418,8 +428,7 @@ $("wipe").onclick=async()=>{if(!confirm("Delete all your Mycelium lists, shelves
 $("signout").onclick=()=>{try{localStorage.removeItem("mycelium_token")}catch{};location.href="/configure"};
 function showSubs(){$("subsMore").classList.toggle("hidden",!$("subsOn").checked)}
 $("subsOn").onchange=showSubs;
-fetch("/api/usage").then(r=>r.json()).then(u=>{if(!u.week)return;
-  $("usage").innerHTML="<b>"+u.week.toLocaleString("en")+"</b> "+(u.week===1?"copy":"copies")+" of Mycelium used in Stremio "+(u.days>=7?"in the last 7 days":"since "+new Date(u.since*864e5).toLocaleDateString("en",{day:"numeric",month:"long",timeZone:"UTC"}));$("usage").classList.remove("hidden")}).catch(()=>{});
+${USAGE_JS}
 if(token)load();
 `;
   return page("Mycelium for Stremio", body, script);
@@ -588,6 +597,7 @@ export function historySetupPage({ origin, token = "" }) {
   const body = `<div class="wrap" style="max-width:760px">
 <h1><img src="/history.svg" alt="">Watch History</h1>
 <p class="lead">Everything you've watched, as rows in Stremio that you can filter by genre, decade or language. It merges your Stremio history with anything you mark or import as watched. No sign-in.</p>
+<p class="hidden" id="usage" style="display:inline-block;margin:0 0 18px;padding:8px 14px;border:1px solid var(--border);border-radius:999px" title="A copy counts when Stremio opens a row, title page or subtitle from it. One copy can serve a whole household. Mycelium notes only the last day each copy was used."></p>
 
 <section class="card" id="hsStart">
   <h2>Get started</h2>
@@ -634,6 +644,7 @@ async function load(quiet){const r=await fetch("/"+token+"/api/settings");if(!r.
   $("importLink").href="/"+token+"/import?target=watched&brand=history";
   const w=(s.counts||{}).watched||{};$("count").textContent=((w.movie||0)+(w.series||0)).toLocaleString()+" titles in Watched so far";
   showHist(!!s.historyConnected);if(!quiet&&s.historyConnected)warm()}
+${USAGE_JS}
 if(token)load();
 `;
   return page("Watch History for Stremio", body, script).replace('<link rel="icon" href="/logo.svg">', '<link rel="icon" href="/history.svg">');

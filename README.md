@@ -1,9 +1,11 @@
 # Stremio Add-on Suite
 
+[![Copies of Mycelium used in Stremio this week](https://mycelium.myceliation.workers.dev/usage.svg)](https://mycelium.myceliation.workers.dev/configure)
+
 This repository holds two things:
 
 - **Mycelium**, a hosted Stremio add-on that needs no download. Set it up at
-  **https://mycelium.myceliation.workers.dev/configure**. It has about 5,400 microgenres sorted
+  **https://mycelium.myceliation.workers.dev/configure**. It has about 5,700 microgenres sorted
   into families, authors, holidays, adaptations, streaming services, and your own lists. The code
   is in [`worker/`](worker/).
 - **The self-hosted suite**, described below, which runs on your own computer.

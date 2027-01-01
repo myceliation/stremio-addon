@@ -18,7 +18,7 @@ import { PAGE, pagedCatalog, newBudget, toMeta, imdbMap, tmdb, titleInfo } from 
 import * as S from "./store.js";
 import * as I from "./importer.js";
 import { getUser, linkCreate, linkRead, datastoreMeta, datastorePut, libraryItem, reorderAddons, addonCollectionGet } from "./stremio.js";
-import { configurePage, importPage, actPage, sharePage, diaryHtml, guideHtml, elsewhereHtml, historySetupPage, markPage, untaggedPage, LOGO_SVG, HISTORY_SVG, tileSvg } from "./pages.js";
+import { configurePage, importPage, actPage, sharePage, diaryHtml, guideHtml, elsewhereHtml, historySetupPage, markPage, untaggedPage, LOGO_SVG, HISTORY_SVG, tileSvg, usageSvg } from "./pages.js";
 import { PROVIDERS, REGIONS, normalizeProviders, MOVIE_GENRES, TV_GENRES } from "./providers.js";
 import { MICROGENRES, MG_BY_ID, matchMicrogenres, mgString, mgCurrent, familyOf, FAMILIES, INSIDE, FEEDS, mgByName } from "./microgenres.js";
 import { namedGenres, surprise } from "./mixer.js";
@@ -72,10 +72,8 @@ async function route(req, env, ctx, url, origin, p) {
   if (p[0] === "history.svg") return new Response(HISTORY_SVG, { headers: { "content-type": "image/svg+xml", "cache-control": "max-age=86400", ...CORS } });
   if (p[0] === "tile" && p[1]) return new Response(tileSvg(p[1].replace(/\.svg$/, "")), { headers: { "content-type": "image/svg+xml", "cache-control": "max-age=86400", ...CORS } });
   if (p[0] === "manifest.json") return json(publicManifest(origin));
-  if (p[0] === "api" && p[1] === "usage") {
-    const row = await env.DB.prepare("SELECT v FROM site_stats WHERE k='usage'").first().catch(() => null);
-    return json(row ? JSON.parse(row.v) : { week: 0 }, 200, { "cache-control": "max-age=600" });
-  }
+  if (p[0] === "api" && p[1] === "usage") return json(await usage(env), 200, { "cache-control": "max-age=300" });
+  if (p[0] === "usage.svg") return new Response(usageSvg(await usage(env)), { headers: { "content-type": "image/svg+xml", "cache-control": "max-age=600", ...CORS } });
   if (p[0] === "version.json") return json({ version: VERSION, build: BUILD }, 200, { "cache-control": "no-store" });
   if ((p[0] === "history" || p[0] === "watched") && p[1] === "manifest.json") return json(publicManifest(origin, "history"));
   if (p[0] === "history" || p[0] === "watched") return html(historySetupPage({ origin }));
@@ -159,10 +157,10 @@ async function route(req, env, ctx, url, origin, p) {
       catch { return json({ metas: [] }); }
     }
   }
-  if ((p[1] === "services" || p[1] === "allservices" || /^microgenres\d?$/.test(p[1] || "") || p[1] === "sides") && p[2]) {
+  if ((p[1] === "services" || p[1] === "allservices" || /^microgenres\d{0,2}$/.test(p[1] || "") || p[1] === "sides") && p[2]) {
     if (p[3] === "manifest.json") {
       const m = p[1] === "services" ? packManifest(user, origin, await S.getLists(env, user.uid), +p[2])
-        : /^microgenres\d?$/.test(p[1]) ? microgenresManifest(user, origin, p[2], +p[1].slice(11) || 1)
+        : /^microgenres\d{0,2}$/.test(p[1]) ? microgenresManifest(user, origin, p[2], +p[1].slice(11) || 1)
         : p[1] === "sides" ? sidesManifest(user, origin, p[2]) : allServicesManifest(user, origin, p[2], await S.getLists(env, user.uid));
       return m ? json(tvSafe(user, m), 200, { "cache-control": "max-age=60" }) : json({ error: "no such pack" }, 404);
     }
@@ -1136,11 +1134,20 @@ async function autoUpdate(env, max = 3) {
 // ── how many copies Stremio used in the last seven days (days start at midnight UTC) ──
 const today = () => Math.floor(Date.now() / 864e5);
 async function countUsage(env) {
-  const r = await env.DB.prepare("SELECT COUNT(*) week, MIN(seen) first FROM users WHERE seen IS NOT NULL AND seen > ?").bind(today() - 7).first();
+  const r = await env.DB.prepare("SELECT COUNT(*) week, COALESCE(SUM(seen >= ?), 0) today, MIN(seen) first FROM users WHERE seen IS NOT NULL AND seen > ?").bind(today(), today() - 7).first();
   const had = await env.DB.prepare("SELECT v FROM site_stats WHERE k='usage'").first();
   // "since": the first day anything was counted, so the page can say so until a full week has passed
   const since = (had && JSON.parse(had.v).since) || r.first || today();
-  await env.DB.prepare("INSERT OR REPLACE INTO site_stats (k, v) VALUES ('usage', ?)").bind(JSON.stringify({ week: r.week, since, days: today() - since + 1 })).run();
+  const u = { week: r.week, today: r.today, since, days: today() - since + 1, at: Date.now() };
+  await env.DB.prepare("INSERT OR REPLACE INTO site_stats (k, v) VALUES ('usage', ?)").bind(JSON.stringify(u)).run();
+  return u;
+}
+/** How many copies of Mycelium were used: totals only, counted again when the last count is over ten minutes old. */
+async function usage(env) {
+  const row = await env.DB.prepare("SELECT v FROM site_stats WHERE k='usage'").first().catch(() => null);
+  let u = row ? JSON.parse(row.v) : null;
+  if (!u || !(Date.now() - u.at < 6e5)) u = await countUsage(env).catch(() => u || { week: 0 });
+  return { week: u.week, today: u.today, since: u.since, days: u.days };
 }
 
 // ── which services get Home rows: the six most popular (per TMDB) in your home region ──
