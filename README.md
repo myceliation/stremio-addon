@@ -3,7 +3,7 @@
 This repository holds two things:
 
 - **Mycelium**, a hosted Stremio add-on that needs no download. Set it up at
-  **https://mycelium.myceliation.workers.dev/configure**. It has about 4,500 microgenres sorted
+  **https://mycelium.myceliation.workers.dev/configure**. It has about 5,400 microgenres sorted
   into families, authors, holidays, adaptations, streaming services, and your own lists. The code
   is in [`worker/`](worker/).
 - **The self-hosted suite**, described below, which runs on your own computer.
@@ -28,7 +28,7 @@ This part runs locally on your machine. It has no hosted copy: you run your own.
 
 > **More about Mycelium, the hosted version**
 > - [How to use Mycelium](https://mycelium.myceliation.workers.dev/guide): short steps for updating, rating,
->   making microgenres, and moving a diary to and from Letterboxd.
+>   making microgenres, and moving a diary to and from Letterboxd or Trakt.
 > - [`worker/`](worker/): **Mycelium** and **Watch History**, two hosted Stremio add-ons (Cloudflare Workers + D1,
 >   free tier, no sign-in) with everything this suite does except torrent streams: Library, Watched, shelves,
 >   named lists, the list importer, ratings, combinable sort/filter dropdowns, streaming-service and discovery rows.

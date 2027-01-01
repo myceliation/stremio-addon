@@ -130,6 +130,15 @@ export async function letterboxdFiles(env, uid, since = 0) {
   if (cur !== HEAD) files.push(cur);
   return files;
 }
+/** For Trakt's importer (JSON, IMDb ids): each dated viewing of a film, then ratings of films and series. Trakt marks out of 10 and has no half-hidden dates, so noon is used. */
+export async function traktFile(env, uid) {
+  const [d, r] = await db(env).batch([
+    db(env).prepare("SELECT id, day FROM diary WHERE uid=? AND type='movie' ORDER BY day").bind(uid),
+    db(env).prepare("SELECT id, type, stars, rated FROM ratings WHERE uid=? AND stars>0 ORDER BY rated").bind(uid)]);
+  const kind = t => (t === "series" ? "show" : "movie");
+  return [...d.results.map(x => ({ imdb_id: x.id, type: "movie", watched_at: x.day + "T12:00:00Z" })),
+    ...r.results.map(x => ({ imdb_id: x.id, type: kind(x.type), rating: Math.round(x.stars * 2), rated_at: new Date(x.rated || Date.now()).toISOString() }))];
+}
 /** Everything, series too, as one JSON file of your own. */
 export async function backup(env, uid) {
   const [d, r] = await db(env).batch([

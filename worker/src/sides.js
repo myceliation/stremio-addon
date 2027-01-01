@@ -3,6 +3,7 @@
 import { applyFilters } from "./catalogs.js";
 import { SIDE_PICKS } from "./sidepicks.js";
 export { SIDE_PICKS };
+import { WARS25 } from "./wars25.js";
 
 export const WARS = [{"id": "ww1", "name": "World War I", "kw": "2504|205326", "n": {"movie": 609, "series": 121}, "sides": [["British", "GB", 105, 54], ["French", "FR", 83, 9], ["German", "DE", 50, 7], ["American", "US", 269, 13], ["Australian & NZ", "AU|NZ", 23, 11], ["Italian", "IT", 14, 1], ["Russian", "SU|RU", 10, 4], ["Turkish", "TR", 4, 1], ["Canadian", "CA", 25, 2]]},
   {"id": "spanish", "name": "Spanish Civil War", "kw": "5509|252639", "n": {"movie": 347, "series": 12}, "sides": [["Spanish", "ES", 277, 10], ["British", "GB", 6, 2], ["Soviet & Russian", "SU|RU", 3, 0], ["Mexican", "MX", 6, 0]]},
@@ -27,6 +28,9 @@ export const WARS = [{"id": "ww1", "name": "World War I", "kw": "2504|205326", "
   {"id": "syria", "name": "Syrian civil war", "kw": "256693", "n": {"movie": 31, "series": 2}, "sides": [["Syrian", "SY", 4, 0], ["American", "US", 6, 0], ["French", "FR", 3, 0]]},
   {"id": "karabakh", "name": "Nagorno-Karabakh", "kw": "331737|271665|331736", "n": {"movie": 32, "series": 2}, "sides": [["Armenian", "AM", 6, 1], ["Azerbaijani", "AZ", 21, 1]]},
   {"id": "ukraine", "name": "Russia–Ukraine war", "kw": "301386|252606", "n": {"movie": 203, "series": 10}, "sides": [["Ukrainian", "UA", 118, 3], ["American", "US", 37, 0], ["British", "GB", 15, 1]]}];
+
+// counted again for 0.25.0, with the titles whose descriptions name the war (they are in the database as "war.<id>"); new wars join the list
+for (const x of WARS25) { const w = WARS.find(v => v.id === x.id); if (w) { w.n = x.n; w.other = x.other; w.sides = x.sides.map(s => [...s]); } else WARS.push({ ...x, sides: x.sides.map(s => [...s]) }); }
 
 // hand-picked films per war and side (the main opponents always get a side, even where TMDB has few)
 for (const w of WARS) for (const [label, x] of Object.entries(SIDE_PICKS[w.id] || {})) {
@@ -86,15 +90,24 @@ const key = t => t === "series" ? "series" : "movie";
 // the decade each war's dropdown starts at: no films about a war come before it
 const SINCE = { ww1: 1910, spanish: 1930, sinojapanese: 1930, ww2: 1930, korea: 1950, algeria: 1950, vietnam: 1950, coldwar: 1940, troubles: 1960, israel: 1940, lebanon: 1970, indopak: 1940, iraniraq: 1980, sovafghan: 1970,
   falklands: 1980, yugoslav: 1990, rwanda: 1990, gulfiraq: 1990, afghanistan: 1980, colombia: 1960, syria: 2010, karabakh: 1990, ukraine: 2010 };
+for (const x of WARS25) SINCE[x.id] ??= Math.max(1900, x.since);
 export const warDecade = (id, y) => parseInt(y, 10) >= (SINCE[id] || 0);
 
 /** Wars worth a row for this type, each with the sides that have something to show. */
 export function warsFor(type) {
   const t = key(type), i = t === "series" ? 3 : 2;
-  return WARS.filter(w => w.n[t] >= (t === "series" ? 5 : 15))
+  return WARS.filter(w => w.n[t] >= (t === "series" ? 6 : 20))
     .map(w => ({ ...w, shown: w.sides.filter(s => t === "series" ? s[i] >= 2 : s[4] === true || s[i] >= 3) }));      // (the hand picks are films)
 }
 export const topicsFor = type => PREJUDICE.filter(p => p.n[key(type)] >= (key(type) === "series" ? 5 : 15));
+
+/** The war's titles from the database that suit the chosen side and kind. */
+export function warMore(id, extra, items) {
+  const w = WARS.find(x => x.id === id), side = extra.side; if (!w) return [];
+  const cc = side === SIDE_OTHER ? null : side && side !== SIDE_ALL ? ((w.sides.find(s => s[0] === side) || [])[1] || "").split("|") : [], named = new Set(w.sides.flatMap(s => s[1].split("|")));
+  return items.filter(({ meta: [c, g] }) => { const C = c.split("|").filter(Boolean), doc = g.split("|").includes("99");
+    return (cc === null ? !C.some(x => named.has(x)) : !cc.length || C.some(x => cc.includes(x))) && (extra.kind === KINDS[0] ? doc : extra.kind === KINDS[1] ? !doc : true); });
+}
 
 function kindFilter(p, kind) {
   if (kind === KINDS[0]) p.with_genres = "99";
@@ -117,6 +130,7 @@ export function sidesSpec(type, id, extra) {
     const picks = t === "movie" && !extra.kind && !extra.year ? Object.entries(SIDE_PICKS[w.id] || {})
       .filter(([label]) => !side || side === SIDE_ALL || label === side).flatMap(([, x]) => x.items)
       .map(([id, name, year]) => ({ id, name, year })) : [];
+    if (!w.kw) return { static: picks };                    // no TMDB tag for this war: its own list only
     const params = applyFilters(t, { year: extra.year, sort_by: extra.sort_by }, p);
     // a small war has few titles with many votes: "Top rated" and "Hidden gems" then rank what there is
     const { "vote_count.gte": floor, "vote_average.gte": _, ...any } = params;

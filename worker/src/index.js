@@ -1,12 +1,13 @@
 import { json, html, CORS, parseExtra, cacheGet, cachePut, ALS, countingDB, used, spend, room } from "./util.js";
 import { buildManifest, historyManifest, publicManifest, subsManifest, subsOn, SUBS_ID, SURPRISE_ANY, ADDON_ID, HISTORY_ID, servicePacks, packManifest, VERSION, allServicesManifest, microgenresManifest, sidesManifest, mgPartPath, mgPartCount, libraryManifest, libPartCount, LIB_ALL, fromPhones, sideShown } from "./manifest.js";
-import { sidesSpec, SIDE_ALL } from "./sides.js";
+import { sidesSpec, warMore, SIDE_ALL } from "./sides.js";
 import { BUILD } from "./build.js";
 import { CAT_ROWS } from "./catrows.js";
 import { BUILDERS, genreId, COUNTRIES_BY_NAME, WIDE_COUNTRIES } from "./catalogs.js";
 import { ITEM_META } from "./itemmeta.js";
-import { SUCC_NOTES } from "./successors.js";
+import { SUCC_NOTES, ANTE_ROWS } from "./successors.js";
 import { FANEDITS } from "./fanedits.js";
+import { hostsOf, elsewherePage } from "./elsewhere.js";
 import { syncAwards, awardItems } from "./awardsync.js";
 import { syncFacts } from "./factsync.js";
 import { favourites, dailyFavourites } from "./favourites.js";
@@ -17,7 +18,7 @@ import { PAGE, pagedCatalog, newBudget, toMeta, imdbMap, tmdb, titleInfo } from 
 import * as S from "./store.js";
 import * as I from "./importer.js";
 import { getUser, linkCreate, linkRead, datastoreMeta, datastorePut, libraryItem, reorderAddons, addonCollectionGet } from "./stremio.js";
-import { configurePage, importPage, actPage, sharePage, diaryHtml, guideHtml, historySetupPage, markPage, untaggedPage, LOGO_SVG, HISTORY_SVG, tileSvg } from "./pages.js";
+import { configurePage, importPage, actPage, sharePage, diaryHtml, guideHtml, elsewhereHtml, historySetupPage, markPage, untaggedPage, LOGO_SVG, HISTORY_SVG, tileSvg } from "./pages.js";
 import { PROVIDERS, REGIONS, normalizeProviders, MOVIE_GENRES, TV_GENRES } from "./providers.js";
 import { MICROGENRES, MG_BY_ID, matchMicrogenres, mgString, mgCurrent, familyOf, FAMILIES, INSIDE, FEEDS, mgByName } from "./microgenres.js";
 import { namedGenres, surprise } from "./mixer.js";
@@ -234,7 +235,10 @@ async function route(req, env, ctx, url, origin, p) {
           : `stremio:///discover/${encodeURIComponent(`${origin}/${T}/${mgPartPath(m.type, familyOf(m))}/${m.type}/manifest.json`)}/${m.type}/mgf.${familyOf(m)}?genre=${encodeURIComponent(m.name)}` }))];
     } catch { /* the page without microgenres */ }
     // what it follows in spirit, or what followed it: under the genres and the description
-    if (SUCC_NOTES[id]) meta.description = `${meta.description || ""}\n\n${SUCC_NOTES[id]}`.trim();
+    if (SUCC_NOTES[id]) {
+      meta.description = `${meta.description || ""}\n\n${SUCC_NOTES[id]}`.trim();
+      meta.links = [...(meta.links || []), ...succLinks(SUCC_NOTES[id])];
+    }
     // your own rating, review and microgenres come first
     const mine = await D.mineLines(env, user.uid, id).catch(() => "");
     if (mine) meta.description = `${mine}\n\n${meta.description || ""}`.trim();
@@ -269,7 +273,7 @@ async function route(req, env, ctx, url, origin, p) {
   if (p[1] === "stream") {
     const type = p[2], id = (p[3] || "").replace(/\.json$/, "").split(":")[0];
     if (!/^tt\d+$/.test(id)) return json({ streams: [] });
-    const tube = [...(user.settings.youtube !== false ? await youtubeLinks(env, origin, T, type, id) : []), ...(user.settings.moreSites !== false ? siteLinks(origin, T, type, id) : [])];
+    const tube = await watchLinks(env, origin, T, type, id, user);
     if (!user.settings.shelveButton) return json({ streams: tube }, 200, { "cache-control": "no-store" });
     const st = (await S.membership(env, user.uid, [id]))[id];
     const lists = await S.getLists(env, user.uid);
@@ -287,10 +291,13 @@ async function route(req, env, ctx, url, origin, p) {
     const meta = await cinemetaMeta(p[2] === "series" ? "series" : "movie", p[3]), year = String((meta || {}).releaseInfo || "").slice(0, 4);
     return Response.redirect("https://www.youtube.com/" + (meta && meta.name ? "results?search_query=" + encodeURIComponent([meta.name, year, p[2] === "series" ? "" : "full film"].filter(Boolean).join(" ")) : ""), 302);
   }
-  // the same on other video sites, and a web search for fan edits known by name
-  if (p[1] === "find" && SITES[p[2]] && /^tt\d+$/.test(p[4] || "")) {
-    const meta = await cinemetaMeta(p[3] === "series" ? "series" : "movie", p[4]), year = String((meta || {}).releaseInfo || "").slice(0, 4);
-    return Response.redirect(SITES[p[2]][1](encodeURIComponent([(meta || {}).name || "", p[2] === "archive" ? "" : year, p[2] === "fanedit" ? "fan edit " + String(FANEDITS[p[4]] || "").split(/[,:]/)[0] : ""].filter(Boolean).join(" "))), 302);
+  if (p[1] === "find" && SITES[p[2]] && /^tt\d+$/.test(p[4] || "")) return Response.redirect(`${origin}/${T}/where/${p[3] === "series" ? "series" : "movie"}/${p[4]}`, 302);
+  // every other place a title may be: the full film when it is known to be online, then each site's own search
+  if (p[1] === "where" && /^tt\d+$/.test(p[3] || "")) {
+    const id = p[3], type = p[2] === "series" ? "series" : "movie", meta = (await cinemetaMeta(type, id)) || {};
+    const f = await tmdb(env, `/find/${id}`, { external_source: "imdb_id" }).catch(() => ({})), x = (type === "series" ? (f.tv_results || [])[0] : (f.movie_results || [])[0]) || {};
+    const y = await S.youtubeOf(env, id), direct = [...(y ? [["YouTube", "https://www.youtube.com/watch?v=" + y.vid]] : []), ...await hostsOf(env, id)], name = meta.name || x.title || x.name || id;
+    return html(elsewhereHtml(name, elsewherePage({ name, own: x.original_title || x.original_name, year: String(meta.releaseInfo || x.release_date || x.first_air_date || "").slice(0, 4), direct, fan: FANEDITS[id] })));
   }
   if (p[1] === "guide") return html(guideHtml({ token: T }));
   if (p[1] === "diary") return html(diaryHtml({ token: T }));
@@ -395,6 +402,7 @@ async function api(req, env, ctx, url, origin, user, p) {
       return json(await D.stats(env, user.uid));
     }
     if (p[1] === "import") { const r = await D.importRows(env, user.uid, b); await firstRating(env, user); return json(r); }
+    if (p[1] === "trakt") return json({ rows: await D.traktFile(env, user.uid) });
     if (p[1] === "letterboxd") {
       const at = Date.now(), files = await D.letterboxdFiles(env, user.uid, b.all ? 0 : +user.settings.lbOut || 0);
       if (files.length) { user.settings.lbOut = at; await S.saveSettings(env, user); }
@@ -735,6 +743,10 @@ async function catalog(env, user, type, id, extra) {
     // "All sides": the War family's hand-picked films for that war first
     const mg = kind === "war" && (!extra.side || extra.side === SIDE_ALL) && !extra.kind && !extra.year && MICROGENRES.find(m => m.side === arg && m.type === type && m.items);
     if (spec && mg) { const have = new Set(mg.items.map(x => x.id)); spec = { ...spec, static: [...mg.items, ...(spec.static || []).filter(x => !have.has(x.id))] }; }
+    if (spec && kind === "war" && arg !== "other") {
+      const have = new Set((spec.static || []).map(x => x.id)), more = warMore(arg, extra, await S.sortedItems(env, id + (type === "series" ? "-series" : ""))).filter(x => !have.has(x.id));
+      if (!spec.path) spec = { static: [...(spec.static || []), ...more] }; else if (more.length) spec = { ...spec, more };
+    }
   }
   // quiet when what you typed is a title, unless it is also exactly a genre of ours ("vampires")
   else if (kind === "mix") spec = (await isTitle(env, extra.search, type)) && !(n => n.ids.length && !n.left.trim())(await namedGenres(env, extra.search, type)) ? null : await BUILDERS.mixer(type, { ...extra, fromSearch: true }, c);
@@ -742,7 +754,7 @@ async function catalog(env, user, type, id, extra) {
     const cu = (user.settings.custom || []).find(x => x.id === arg);
     if (cu) spec = await BUILDERS.mixer(type, { ...extra, search: cu.query }, c);
   }
-  if (!spec) return [];
+  if (!spec || (!spec.path && spec.static && !spec.static.length)) return [];
   // titles TMDB never tagged, sorted into this microgenre: after the picks of a hand-picked row, woven into TMDB's pages of the others
   const own = kind === "mgf" && arg !== "mine" ? mgByName(extra.microgenre, type, arg) : kind === "mg" ? MG_BY_ID[arg] : null;
   if (own && !own.future && (spec.path || spec.static)) {
@@ -767,7 +779,7 @@ async function catalog(env, user, type, id, extra) {
       spec[k] = spec[k].filter(fits);
       if (extra.sort_by === "Newest") spec[k].sort((a, b) => (+b.year || 0) - (+a.year || 0));
       if (extra.sort_by === "Oldest") spec[k].sort((a, b) => (+a.year || 0) - (+b.year || 0));
-      if (!spec[k].length) delete spec[k];
+      if (!spec[k].length && (spec.path || k === "more")) delete spec[k];
     }
   }
   if (spec.static) {
@@ -790,6 +802,18 @@ async function catalog(env, user, type, id, extra) {
     params = alt;
   }
   return woven(type, at => pagedCatalog(env, type, spec.path, params, at, opts), skip, (spec.more || []).filter(x => !opts.exclude.has(x.id)));
+}
+/** The films a title follows in spirit, and those that follow it, as links next to its genres. */
+let anteNames;
+function succLinks(note) {
+  anteNames ||= [...new Set(ANTE_ROWS.flatMap(r => r.items.map(x => x.name)))].sort((a, b) => b.length - a.length);
+  const out = [], link = (category, name) => out.push({ name, category, url: "stremio:///search?search=" + encodeURIComponent(name) });
+  for (const line of note.split("\n")) {
+    const to = /^↪ Spiritual successor to (.+?)\. Made by /.exec(line), by = /^↪ Spiritual successors?: (.+)\.$/.exec(line);
+    if (to) { let t = to[1]; for (const n of anteNames) if (` ${t} `.includes(` ${n}`) && !/^\w/.test(t.slice(t.indexOf(n) + n.length))) { link("Spiritual antecedessor", n); t = t.replace(n, "|"); } }
+    if (by) for (const m of by[1].matchAll(/(.+?) \(\d{4}\)(?:, |$)/g)) link("Spiritual successor", m[1]);
+  }
+  return out;
 }
 const itemMeta = (type, x) => ({ id: x.id, type, name: x.name, posterShape: "poster",
   poster: x.poster || `https://images.metahub.space/poster/small/${x.id}/img`, releaseInfo: x.year || undefined });
@@ -960,26 +984,18 @@ async function ui(req, url) {
 const GENRE_ID = { ...TV_GENRES, ...MOVIE_GENRES, "Science Fiction": 878, "TV Movie": 10770 };
 const genreIds = names => (names || []).map(n => (typeof n === "number" ? n : GENRE_ID[n])).filter(Boolean);
 
-/** Where a title is on YouTube: the video Wikidata lists for it, which can open there or play here, or a search. */
-async function youtubeLinks(env, origin, T, type, id) {
-  const y = await S.youtubeOf(env, id), name = "▶ YouTube";
-  if (!y) return [{ name, title: "Look for it on YouTube\nOpens a search there", externalUrl: `${origin}/${T}/yt/${type}/${id}` }];
-  const url = "https://www.youtube.com/watch?v=" + y.vid;
-  return y.store ? [{ name, title: "On YouTube Movies\nTo rent, buy or watch with ads, depending on your country", externalUrl: url }]
-    : [{ name, title: "It's on YouTube\nOpen it there", externalUrl: url }, { name, title: "It's on YouTube\nPlay it here", ytId: y.vid }];
+/** Direct links only, for a title whose full film is known to be online: YouTube first, then at most two other sites. Every other place is behind one "Watch elsewhere" button. */
+async function watchLinks(env, origin, T, type, id, user) {
+  const out = [], [y, hosts] = await Promise.all([user.settings.youtube !== false ? S.youtubeOf(env, id) : null, user.settings.moreSites !== false ? hostsOf(env, id) : []]);
+  if (y) out.push(y.store ? { name: "▶ YouTube", title: "On YouTube Movies\nTo rent, buy or watch with ads, depending on your country", externalUrl: "https://www.youtube.com/watch?v=" + y.vid }
+    : { name: "▶ YouTube", title: "The full film is on YouTube\nPlay it here", ytId: y.vid });
+  for (const [site, url] of hosts.slice(0, 2)) out.push({ name: "▶ " + site, title: `${type === "series" ? "Watch it on" : "The full film is on"} ${site}\nOpen it there`, externalUrl: url });
+  if (user.settings.youtube !== false || user.settings.moreSites !== false)
+    out.push({ name: "🔎 Elsewhere", title: `Watch elsewhere\nYouTube, Vimeo, Bilibili, archives and more${FANEDITS[id] ? ", and its fan edits" : ""}, on one page`, externalUrl: `${origin}/${T}/where/${type}/${id}` });
+  return out;
 }
-
-/** Search buttons for other video sites; the fan-edit one only when an edit is known by name (fanedits.js). */
-const SITES = {
-  vimeo: ["Vimeo", q => "https://vimeo.com/search?q=" + q], bilibili: ["Bilibili", q => "https://search.bilibili.com/all?keyword=" + q],
-  dailymotion: ["Dailymotion", q => `https://www.dailymotion.com/search/${q}/videos`], archive: ["the Internet Archive", q => "https://archive.org/search?query=" + q],
-  fanedit: ["the web", q => "https://duckduckgo.com/?q=" + q],
-};
-function siteLinks(origin, T, type, id) {
-  const to = k => `${origin}/${T}/find/${k}/${type}/${id}`;
-  return [...(FANEDITS[id] ? [{ name: "✂ Fan edits", title: `${FANEDITS[id]}\nLook for them on the web`, externalUrl: to("fanedit") }] : []),
-    ...["vimeo", "bilibili", "dailymotion", "archive"].map(k => ({ name: "🔎 Search", title: `Look for it on ${SITES[k][0]}`, externalUrl: to(k) }))];
-}
+/** Older versions put a button for each site on a title; Stremio may still hold those links. */
+const SITES = { vimeo: 1, bilibili: 1, dailymotion: 1, archive: 1, fanedit: 1 };
 
 /** A YouTube channel shown as a TV channel: the newest videos in its own public feed (YouTube lists 15), kept for three hours. */
 async function feedVideos(key) {

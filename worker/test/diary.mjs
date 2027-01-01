@@ -87,6 +87,28 @@ await j("api/diary/import", { entries: many }); out = await j("api/diary/letterb
 assert(out.files.length > 1 && out.files.every(f => new TextEncoder().encode(f).length < 1e6 && f.startsWith("imdbID,"))); console.log("ok bringing in fills gaps, replaces only when asked; big files are split");
 assert.deepEqual(csvCandidates('Name,Year,Rating\nX,2000,3.5\nY,2001,\n').map(x => x.stars), [3.5, null]);
 
+// Trakt: an export ZIP (made here, in the shape of Trakt's records) is read in the browser; the file for Trakt has dated films and marks out of 10
+{ const { diaryScript } = await import("../src/diarypages.js"), { deflateRawSync } = await import("node:zlib");
+  const src = diaryScript({ token: "t", js: JSON.stringify, common: "" }), pick = (a, b) => src.slice(src.indexOf(a), src.indexOf(b, src.indexOf(a)));
+  const { unzip, readTrakt } = new Function(pick("async function unzip", "const say=") + pick("function readTrakt", "async function shelve") + "return{unzip,readTrakt}")();
+  const ids = (imdb, trakt) => ({ trakt, slug: "x", imdb, tmdb: 1 }), M = { title: "The Thing", year: 1982, ids: ids("tt0084787", 9) }, S1 = { title: "Breaking Bad", year: 2008, ids: ids("tt0903747", 1) };
+  const inZip = { "someone/watched/history-1.json": [{ id: 1, watched_at: "2024-10-31T22:10:00.000Z", action: "watch", type: "movie", movie: M }, { id: 2, watched_at: "2024-11-01T20:00:00.000Z", type: "episode", episode: { season: 1, number: 1, ids: {} }, show: S1 }],
+    "someone/ratings/movies.json": [{ rated_at: "2024-11-01T00:00:00.000Z", rating: 9, type: "movie", movie: M }], "someone/ratings/shows.json": [{ rated_at: "2024-11-01T00:00:00.000Z", rating: 10, type: "show", show: S1 }],
+    "someone/lists/watchlist.json": [{ rank: 1, listed_at: "2024-01-01T00:00:00.000Z", type: "movie", movie: { title: "The Wicker Man", year: 1973, ids: ids("tt0070917", 3) } }, { listed_at: "2024-01-01T00:00:00.000Z", type: "movie", movie: { title: "No number", ids: { trakt: 5 } } }], "someone/readme.txt": "no" };
+  const parts = [], dir = []; let at = 0;
+  for (const [n, v] of Object.entries(inZip)) { const name = Buffer.from(n), data = deflateRawSync(Buffer.from(JSON.stringify(v))), h = Buffer.alloc(30), c = Buffer.alloc(46);
+    h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(8, 8); h.writeUInt32LE(data.length, 18); h.writeUInt16LE(name.length, 26);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(8, 10); c.writeUInt32LE(data.length, 20); c.writeUInt16LE(name.length, 28); c.writeUInt32LE(at, 42);
+    parts.push(h, name, data); dir.push(c, name); at += 30 + name.length + data.length; }
+  const cd = Buffer.concat(dir), end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(dir.length / 2, 10); end.writeUInt32LE(at, 16);
+  const zip = Buffer.concat([...parts, cd, end]), files = await unzip(zip.buffer.slice(zip.byteOffset, zip.byteOffset + zip.length), /\.json$/);
+  assert.equal(Object.keys(files).length, 4); const g = readTrakt(files);
+  assert.deepEqual(g.E, [{ id: "tt0084787", type: "movie", name: "The Thing", day: "2024-10-31" }]); assert.deepEqual(g.R.map(x => [x.id, x.type, x.stars]), [["tt0084787", "movie", 4.5], ["tt0903747", "series", 5]]);
+  assert.deepEqual(g.W.map(x => x.id), ["tt0070917"]); assert.equal(g.noId, 1);
+  const t = (await j("api/diary/trakt", {})).rows, a = t.find(x => x.watched_at && x.imdb_id === "tt0084787"), b = t.find(x => x.type === "movie" && x.rating && x.imdb_id === "tt0084787");
+  assert.match(a.watched_at, /^\d{4}-\d\d-\d\dT12:00:00Z$/); assert(b.rating >= 1 && b.rating <= 10 && Number.isInteger(b.rating)); assert(!t.some(x => x.type === "show" && x.watched_at));
+  console.log("ok Trakt: its export is read, and a file for it is made"); }
+
 // share page: off until asked
 const sharePage = async () => { const w = []; return (await worker.fetch(new Request(`${site}/u/${u.share}`), env, { waitUntil: p => w.push(p) })).text(); };
 assert(!(await sharePage()).includes("just words")); const me = await S.userByShare(env, u.share); me.settings.shareReviews = true; await S.saveSettings(env, me);

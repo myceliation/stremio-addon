@@ -27,9 +27,11 @@ Mycelium is everything the offline Stremio suite did, now as a hosted Stremio ad
 - **A share page** of what you loved, liked and watched, which friends can also install as rows.
 - **Watch History** (`/history`): an optional separate add-on with just your Watched rows. Stremio
   now shows what you've watched by itself, so it's off unless you turn it on under Rows.
-- **A "▶ YouTube" entry on every title**: when a film's own video is on YouTube, Mycelium says so, and
-  you can open it there or play it in Stremio. For any other title it opens a YouTube search with the
-  name and year filled in. The list comes from Wikidata (CC0), and each video was checked on YouTube.
+- **A "▶ YouTube" entry**: when a film's own video is on YouTube, Mycelium says so, and you can open it
+  there or play it in Stremio. The list comes from Wikidata (CC0), and each video was checked on YouTube.
+- **A "🔎 Elsewhere" entry on every title**: one button that opens a page of other places to watch,
+  such as the Internet Archive, Vimeo, Niconico and Bilibili. If a film is known to be on one of these sites, it
+  also gets its own ▶ entry. Uploads with no sign of the right to show the film are left out.
 - **Spiritual successors**: films and series by the same people as an earlier one, without being its
   sequel, such as *King Kong* (2005) after *The Lord of the Rings*. The title's page says what it
   follows and who made both. The people come from TMDB's credits.
@@ -59,7 +61,7 @@ Mycelium is everything the offline Stremio suite did, now as a hosted Stremio ad
   install time and lists add-ons in install order. A button on the settings page refreshes
   Mycelium and Watch History in your account and can move them to the top, on every device.
 - **Discovery rows:** Popular this week, Only in cinemas,
-  New on digital, Hidden gems, about 4,400 microgenres (60 of them drawn from the author's own 17,000-title library: claymation, video nasties, canuxploitation, jidaigeki, tokusatsu, pre-Code, psychotronic…), your own described genres, a genre mixer in
+  New on digital, Hidden gems, about 5,400 microgenres (60 of them drawn from the author's own 17,000-title library: claymation, video nasties, canuxploitation, jidaigeki, tokusatsu, pre-Code, psychotronic…), your own described genres, a genre mixer in
   search, and Films by director / with actor.
 - **Optional Stremio connection:** a Watch history row, auto-merging finished titles into
   Watched, and copying any list into Stremio's own Library (Watched ones arrive marked
@@ -89,6 +91,8 @@ Open it from settings, from the 🍄 Mycelium row in Stremio, or at `/diary` aft
 - **Letterboxd:** choose the ZIP file from Letterboxd's data export to bring in your diary, ratings,
   tags and reviews. To go the other way, download a file (everything, or only what is new) and upload
   it at letterboxd.com/import. Mycelium does not connect to a Letterboxd account.
+- **Trakt (optional):** bring in the ZIP file from Trakt's data export, or make a file to take there. Mycelium
+  does not connect to a Trakt account.
 - **Private by default:** only you see your ratings and reviews. A setting puts your reviews on your
   share page. You can download the whole diary as one file.
 

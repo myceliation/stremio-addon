@@ -221,8 +221,8 @@ ${insideCard()}
       <label class="chk"><input type="checkbox" id="hideWatched"> Keep watched titles out of the Library row and Home's discovery rows (Popular, For you, Hidden gems…). Microgenres, studios, channels and streaming services in Discover always show everything.</label>
       <label class="chk"><input type="checkbox" id="hideIgnored"> Hide Ignore and Blacklist titles everywhere</label>
       <label class="chk"><input type="checkbox" id="shelveButton"> Show a “🍄 Mycelium” entry on every title (add or shelve)</label>
-      <label class="chk"><input type="checkbox" id="youtube"> Show “▶ YouTube” on every title: a link when the film is there, or a search for it</label>
-      <label class="chk"><input type="checkbox" id="moreSites"> Show search buttons for Vimeo, Bilibili, Dailymotion and the Internet Archive on every title, and one for fan edits when some are known</label>
+      <label class="chk"><input type="checkbox" id="youtube"> Show “▶ YouTube” on a title when the full film is there</label>
+      <label class="chk"><input type="checkbox" id="moreSites"> Show one “Watch elsewhere” button on every title: a page with YouTube, Vimeo, Bilibili, Niconico, film archives and about 20 other sites, and the title's well-known fan edits</label>
       <label class="chk"><input type="checkbox" id="plainNames"> Plain row names, without emoji (for Samsung and LG TV apps that show empty boxes or odd symbols). Takes effect when the add-ons next update, or with Install everything below.</label>
       <label class="chk"><input type="checkbox" id="autoUpdate"> Update Mycelium in Stremio by itself when there's a new version (needs your Stremio account connected, above; otherwise a 🍄 “Update Mycelium” tile appears in the Mycelium row)</label>
       <label class="chk"><input type="checkbox" id="serviceHome"> Home rows for the 6 biggest streaming services where you live (every service is always in Discover → 📺 Streaming services; rows also appear as separate entries in Discover's list)</label>
@@ -518,6 +518,7 @@ $("commit").onclick=async()=>{const idxs=rows.filter(r=>r.sel).map(r=>r.idx);if(
   return page("Import a list · Mycelium", body, script);
 }
 
+export const elsewhereHtml = (name, body) => page(name + " · Watch elsewhere", body);
 export const guideHtml = ({ token = "" }) => page("How to use Mycelium", guideBody({ token }));
 export const diaryHtml = ({ token }) => page("My film diary · Mycelium", diaryBody({ token }), diaryScript({ token, js, common: COMMON_JS }));
 

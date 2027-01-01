@@ -37,11 +37,11 @@ const sections = link => [
     <li>Open ${link("configure", "settings")} and go to "Update Mycelium in Stremio, and put it first".</li>
     <li>Press <b>Update and move to the very top</b>, and approve the code if it asks for one.</li>
     <li>Close Stremio and open it again.</li></ol>`],
-  ["yt", "See if a film is on YouTube", `<ol>
-    <li>In Stremio, open the film and look for <b>▶ YouTube</b> in the list of streams.</li>
-    <li>If it says "It's on YouTube", choose whether to open it there or play it in Stremio.</li>
-    <li>If it says "Look for it on YouTube", it opens a search with the film's name and year filled in.</li></ol>
-    <p class="tip">Short films, silent films and older films are the most likely to be there. You can turn this off in ${link("configure", "settings")}.</p>`],
+  ["yt", "Find a film that is free online", `<ol>
+    <li>In Stremio, open the film and look at the list of streams.</li>
+    <li>If you see <b>▶ YouTube</b>, <b>▶ Internet Archive</b> or another site's name, the full film is there. Choose it to watch.</li>
+    <li>For everything else, choose <b>🔎 Elsewhere</b>. It opens one page with a button for each video site, archive and free service. Each button searches that site for you.</li></ol>
+    <p class="tip">Short films, silent films and older films are the most likely to be there. You can turn these off in ${link("configure", "settings")}.</p>`],
   ["mg", "Make your own microgenre", `<ol>
     <li>Open ${link("diary", "your film diary")} and choose <b>My microgenres</b>.</li>
     <li>Type a name, such as Swampcore, and press <b>Make it</b>.</li>
@@ -57,6 +57,18 @@ const sections = link => [
     <li>The first time, press <b>Everything</b>. After that, press <b>What's new since last time</b>. A CSV file downloads.</li>
     <li>Open <a href="https://letterboxd.com/import/" target="_blank" rel="noopener">letterboxd.com/import</a>, choose the file, check the films it found, and confirm.</li></ol>
     <p class="tip">Films only; series are left out. Letterboxd explains its side in <a href="https://letterboxd.com/about/importing-data/" target="_blank" rel="noopener">Importing your data</a>.</p>`],
+  ["trakt", "Use Trakt with Mycelium (optional)", `<p>Trakt is a website that keeps a record of the films and series you watch. Mycelium does the same job on its own, so you only need this if you already use Trakt.</p>
+    <h3 style="margin-top:10px">Bring your Trakt history in</h3><ol>
+    <li>Sign in on the Trakt website. Open <b>Settings</b>, then <b>Data</b>, and choose <b>Export now</b>. A ZIP file downloads. You don't need to unzip it.</li>
+    <li>Open ${link("diary", "your film diary")} and choose <b>Import and export</b>.</li>
+    <li>Under "Trakt", choose the ZIP file and press <b>Bring it in</b>. Keep the page open until it says Done.</li></ol>
+    <h3 style="margin-top:10px">Send your Mycelium diary to Trakt</h3><ol>
+    <li>In the same place, press <b>Make a file for Trakt</b>.</li>
+    <li>On Trakt, open <b>Settings</b>, then <b>Data</b>, and import the file. Check a few titles afterwards.</li></ol>
+    <h3 style="margin-top:10px">Let Stremio tell Trakt what you watch</h3><ol>
+    <li>Open <a href="https://web.stremio.com/" target="_blank" rel="noopener">web.stremio.com</a> and sign in to Stremio.</li>
+    <li>Open <b>Settings</b>, find <b>Trakt Scrobbling</b>, choose <b>Authenticate</b>, and say yes on Trakt's page.</li></ol>
+    <p class="tip">This last part is between Stremio and Trakt. Mycelium never sees your Trakt account.</p>`],
   ["lists", "Bring in a list or watchlist", `<ol>
     <li>Open ${link("import", "Import a list")}.</li>
     <li>Paste a link to a public Letterboxd, TMDB or Wikipedia list. For IMDb, use the CSV file from its Export button, or copy the whole page and paste the text.</li>

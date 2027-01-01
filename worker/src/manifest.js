@@ -7,7 +7,7 @@ import { COUNTRY_NAMES, TMDB_SORTS, WIDE_COUNTRIES } from "./catalogs.js";
 import { warsFor, warDecade, MADE_IN, SIDE_ALL, SIDE_OTHER, KINDS } from "./sides.js";
 
 export const ADDON_ID = "community.myceliation.mycelium";
-export const VERSION = "0.24.3";
+export const VERSION = "0.25.0";
 
 const skip = { name: "skip" };
 export const SURPRISE_ANY = "Any two genres";
@@ -323,8 +323,11 @@ export function libraryManifest(user, origin, type, part = 1) {
 export function sidesManifest(user, origin, type) {
   const t = type === "series" ? "series" : "movie";
   const yrs = years(t).filter(y => y.endsWith("s")), sorts = { name: "sort_by", options: SHORT_SORTS }, kind = { name: "kind", options: KINDS };
-  const cats = warsFor(t).map(w => ({ type: t, id: `war.${w.id}`, name: `⚔ ${w.name}`, extra: [
-    { name: "side", isRequired: true, options: [SIDE_ALL, ...w.shown.map(s => s[0]), ...(t === "movie" ? [SIDE_OTHER] : [])] }, kind, { name: "year", options: yrs.filter(y => warDecade(w.id, y)) }, sorts, skip] }));
+  // Stremio refuses an add-on whose description is much over 18,000 characters, so small wars leave out the filters they don't need, and a war names the sides with most to show
+  const cats = warsFor(t).map(w => { const n = w.n[t], i = t === "series" ? 3 : 2, few = n >= 300 ? 8 : n >= 100 ? 5 : 4, top = [...w.shown].sort((a, b) => b[i] - a[i]).slice(0, n >= 1000 ? 18 : n >= 300 ? 8 : 6);
+    return { type: t, id: `war.${w.id}`, name: `⚔ ${w.name}`, extra: [
+    { name: "side", isRequired: true, options: [SIDE_ALL, ...w.shown.filter(s => top.includes(s) && (t === "series" ? s[i] >= 4 : s[4] || s[i] >= few)).map(s => s[0]), ...(t === "movie" && n >= 40 && (w.other ?? 9) >= 6 ? [SIDE_OTHER] : [])] },
+    ...(n >= 150 ? [kind] : []), ...(n >= 400 ? [{ name: "year", options: yrs.filter(y => warDecade(w.id, y)) }] : []), ...(n >= 1000 ? [sorts] : []), skip] }; });
   cats.push({ type: t, id: "war.other", name: "⚔ Every other war & conflict", extra: [
     { name: "kind", isRequired: true, options: ["Films and documentaries", ...KINDS] }, { name: "country", options: Object.keys(MADE_IN) },
     { name: "year", options: yrs }, sorts, skip] });

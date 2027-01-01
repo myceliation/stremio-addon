@@ -160,7 +160,15 @@ async function collect(env, job, budget) {
       const lang = m[1], title = decodeURIComponent(m[2]).replace(/_/g, " ");
       info.wlang = lang;
       const api = `https://${lang}.wikipedia.org/w/api.php`;
-      if (/^Category:/i.test(title)) {
+      // "Category:" in any language ("Catégorie:", "Kategorie:", "分类:"): the wiki itself says what kind of page it is
+      if (info.isCat === undefined) {
+        info.isCat = /^Category:/i.test(title);
+        if (!info.isCat && /^[^:]{2,20}:\S/.test(title)) {
+          const q = await get(`${api}?${new URLSearchParams({ action: "query", titles: title, format: "json" })}`, budget, WIKI_UA, true);
+          info.isCat = Object.values(q.query?.pages || {}).some(x => x.ns === 14);
+        }
+      }
+      if (info.isCat) {
         // walk the category and its subcategories (two levels deep, up to 60 categories)
         info.cats ||= [[title, 0]];
         info.seenCats ||= [title];

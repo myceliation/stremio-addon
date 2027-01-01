@@ -79,6 +79,12 @@ export function diaryBody({ token }) {
   <p class="note"><a href="/${token}/guide#lbout">Step-by-step guide</a></p>
   <p class="note">Makes a file with your diary, ratings, tags and reviews. Upload it at <a href="https://letterboxd.com/import/" target="_blank" rel="noopener">letterboxd.com/import</a>. Films only; series are left out. This last step is by hand, because Mycelium has no access to write to Letterboxd.</p>
   <div class="row" style="margin-top:10px"><button class="btn" id="outNew" type="button">What's new since last time</button><button class="btn" id="outAll" type="button">Everything</button><span class="note" id="outNote" role="status"></span></div>
+  <h2 style="margin-top:26px">Trakt (optional)</h2>
+  <p class="note"><a href="/${token}/guide#trakt">What Trakt is, and the steps</a>. You don't need it: it is here for people who already keep their history there.</p>
+  <p class="note" style="margin-top:8px"><b>Bring in:</b> on Trakt, open Settings, then Data, then Export now. Choose the ZIP file it gives you. It is read in your browser. Films bring their dates and ratings; series bring their ratings.</p>
+  <input type="file" id="tk" accept=".zip,.json" multiple style="margin-top:10px" aria-label="Trakt export file">
+  <label class="chk" style="margin-top:8px"><input type="checkbox" id="tkList"> Put my Trakt watchlist in my library too</label>
+  <div class="row" style="margin-top:10px"><button class="btn primary" id="tkGo" type="button">Bring it in</button><button class="btn" id="tkOut" type="button">Make a file for Trakt</button><span class="note" id="tkNote" role="status"></span></div>
   <h2 style="margin-top:26px">Full copy</h2><p class="note">Everything in your diary, series too, as one file of your own.</p>
   <div class="row" style="margin-top:10px"><a class="btn ghost" href="/${token}/api/export?format=diary" download>Download my diary</a></div></section>
 <p class="note"><a href="/${token}/configure">← Back to settings</a></p></div>`;
@@ -116,14 +122,14 @@ async function mgs(){const l=(await api("lists")).filter(x=>x.mg);$("mgs").inner
 $("mgAdd").onclick=async()=>{const n=$("mgNew").value.trim();if(!n)return;await api("lists",{name:n,mg:true});$("mgNew").value="";mgs()};
 $("mgs").onclick=async e=>{const d=e.target.dataset.del;if(d&&confirm("Delete this microgenre? The titles in it stay in your other lists.")){await api("lists/"+d+"/delete",{});mgs()}};
 // ── Letterboxd's ZIP, read in the browser ──
-async function unzip(buf){const v=new DataView(buf),out={};let i=buf.byteLength-22;while(i>=0&&v.getUint32(i,true)!==0x06054b50)i--;if(i<0)throw new Error("That ZIP file can't be read.");
+async function unzip(buf,want){want=want||/^(?:letterboxd-[^/]*\\/)?(diary|reviews|ratings|watched)\\.csv$/;const v=new DataView(buf),out={};let i=buf.byteLength-22;while(i>=0&&v.getUint32(i,true)!==0x06054b50)i--;if(i<0)throw new Error("That ZIP file can't be read.");
   let n=v.getUint16(i+10,true),p=v.getUint32(i+16,true);
   for(;n--;){const how=v.getUint16(p+10,true),size=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),xl=v.getUint16(p+30,true),cl=v.getUint16(p+32,true),at=v.getUint32(p+42,true);
     const name=new TextDecoder().decode(new Uint8Array(buf,p+46,nl));p+=46+nl+xl+cl;
     // the export's top folder only: "deleted/" and "orphaned/" hold what you removed
-    if(!/^(?:letterboxd-[^/]*\\/)?(diary|reviews|ratings|watched)\\.csv$/.test(name))continue;
+    if(!want.test(name))continue;
     const from=at+30+v.getUint16(at+26,true)+v.getUint16(at+28,true),data=new Blob([new Uint8Array(buf,from,size)]);
-    out[name.split("/").pop()]=await new Response(how?data.stream().pipeThrough(new DecompressionStream("deflate-raw")):data).text()}
+    out[want.source.includes("json")?name:name.split("/").pop()]=await new Response(how?data.stream().pipeThrough(new DecompressionStream("deflate-raw")):data).text()}
   return out}
 const say=t=>{$("lbNote").textContent=t};
 $("lbGo").onclick=async()=>{const fs=[...$("lb").files];if(!fs.length)return toast("Choose the file first");$("lbGo").disabled=true;$("lbMiss").classList.add("hidden");
@@ -164,5 +170,32 @@ async function out(all){$("outNote").textContent="Making the file…";const r=aw
   r.files.forEach((f,i)=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([f],{type:"text/csv"}));a.download="mycelium-to-letterboxd"+(r.files.length>1?"-"+(i+1):"")+".csv";a.click()});
   $("outNote").textContent=(r.files.length>1?r.files.length+" files":"The file")+" downloaded. Upload "+(r.files.length>1?"them one by one":"it")+" at letterboxd.com/import."}
 $("outAll").onclick=()=>out(true);$("outNew").onclick=()=>out(false);
+// ── Trakt ── (records are told apart by what is in them, not by file name)
+const tkSay=t=>{$("tkNote").textContent=t};
+function readTrakt(files){
+  const E=new Map(),R=new Map(),W=new Map(),seen=new Map();let noId=0;
+  const walk=x=>{if(Array.isArray(x))return x.forEach(walk);if(!x||typeof x!=="object")return;
+    const it=x.movie||x.show,type=x.movie?"movie":"series";if(!it||!it.ids)return Object.values(x).forEach(v=>{if(v&&typeof v==="object")walk(v)});
+    const id=it.ids.imdb;if(!/^tt\\d+$/.test(id||"")){noId++;return}
+    const whole=!x.episode&&!x.season,row={id,type,name:it.title||id};
+    if(x.rating&&whole){R.set(id,{...row,stars:x.rating/2})}
+    else if(type==="movie"&&(x.watched_at||x.last_watched_at)){const day=(x.watched_at||x.last_watched_at).slice(0,10);seen.set(id,row);E.set(id+day,{...row,day})}
+    else if(x.listed_at&&whole)W.set(id,row)};
+  Object.values(files).forEach(t=>{try{walk(JSON.parse(t))}catch{}});
+  return {E:[...E.values()],R:[...R.values()],W:[...W.values()],seen:[...seen.values()],noId}}
+async function shelve(rows,target,what){
+  for(let at=0;at<rows.length;at+=5000){const part=rows.slice(at,at+5000),s=await api("import/start",{target:"library",source:"trakt",rows:part.map(x=>({kind:"id",input:x.name,ref:x.id}))});if(s.error)throw new Error(s.error);
+    await Promise.all([0,1,2,3].map(async n=>{let q;do{q=await api("import/"+s.job+"/step",{shard:n,of:4});if(q.error||q.phase==="error")throw new Error(q.error||q.msg);tkSay(what+": "+(at+q.total-q.pending).toLocaleString()+" of "+rows.length.toLocaleString())}while(q.phase==="collect"||q.phase==="resolve")}));
+    const good=(await api("import/"+s.job+"/results")).rows.filter(x=>x.status===1).map(x=>x.idx);
+    for(let i=0;i<good.length;i+=150){const j=await api("import/"+s.job+"/commit",{idxs:good.slice(i,i+150),target});if(j.error)throw new Error(j.error)}}}
+$("tkGo").onclick=async()=>{const fs=[...$("tk").files];if(!fs.length)return toast("Choose the file first");$("tkGo").disabled=true;
+  try{const files={};for(const f of fs)/\\.zip$/i.test(f.name)?Object.assign(files,await unzip(await f.arrayBuffer(),/\\.json$/)):files[f.name]=await f.text();
+    const g=readTrakt(files),have=new Set(g.seen.map(x=>x.id)),rated=g.R.filter(x=>!have.has(x.id));if(!g.E.length&&!g.R.length&&!g.W.length)throw new Error("No films or ratings found. Choose the ZIP file from Trakt's Export now.");
+    if(g.seen.length)await shelve(g.seen,"watched","Watched films");if(rated.length)await shelve(rated,"rated","Rated titles");if($("tkList").checked&&g.W.length)await shelve(g.W,"library","Watchlist");
+    let e=0,r=0;for(let i=0;i<Math.max(g.E.length,g.R.length);i+=50){tkSay("Saving your diary…");const j=await api("diary/import",{entries:g.E.slice(i,i+50),ratings:g.R.slice(i,i+50)});if(j.error)throw new Error(j.error);e+=j.entries;r+=j.ratings}
+    tkSay("Done: "+e.toLocaleString()+" diary entries and "+r.toLocaleString()+" ratings."+(g.noId?" "+g.noId.toLocaleString()+" records had no IMDb number and were left out.":""));stat()
+  }catch(e){tkSay(e.message||"That didn't work.")}$("tkGo").disabled=false};
+$("tkOut").onclick=async()=>{tkSay("Making the file…");const r=await api("diary/trakt",{});if(r.error)return tkSay(r.error);if(!r.rows.length)return tkSay("Nothing to take out yet.");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(r.rows,null,1)],{type:"application/json"}));a.download="mycelium-to-trakt.json";a.click();tkSay("The file is downloaded. On Trakt, open Settings, then Data, and import it there.")};
 stat();draw();
 `;
