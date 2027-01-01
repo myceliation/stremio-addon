@@ -1,13 +1,14 @@
 import { STAR_CHOICES, STAR_SORTS } from "./diary.js";
 import { genreNames } from "./catalogs.js";
-import { normalizeProviders, showName } from "./providers.js";
+import { normalizeProviders, showName, canonicalService } from "./providers.js";
+import { NO_FILMS, NO_SERIES } from "./svckinds.js";
 import { MICROGENRES, MG_BY_ID, FAMILIES, FAMILY_GROUPS, familyOf, familiesOf, MG_COUNT } from "./microgenres.js";
 import { LANGUAGES, LIST_SORTS, LIST_SHOW, TASTE_BASIS } from "./store.js";
 import { COUNTRY_NAMES, TMDB_SORTS, WIDE_COUNTRIES } from "./catalogs.js";
 import { warsFor, warDecade, MADE_IN, SIDE_ALL, SIDE_OTHER, KINDS } from "./sides.js";
 
 export const ADDON_ID = "community.myceliation.mycelium";
-export const VERSION = "0.27.0";
+export const VERSION = "0.28.0";
 
 const skip = { name: "skip" };
 export const SURPRISE_ANY = "Any two genres";
@@ -353,20 +354,53 @@ const mineCat = (user, t, lists = []) => {
   return mine.length || own.length ? [{ type: t, id: "mgf.mine", name: "✎ Your own genres",
     extra: [{ name: "microgenre", isRequired: true, options: [...new Set([...own, ...mine.map(c => c.name || c.query)])].slice(0, 120) }, skip] }] : [];
 };
-export function allServicesManifest(user, origin, type, lists = []) {
-  const s = user.settings;
-  const names = normalizeProviders(s.providers).map(p => showName(p.name).trim()).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
+// Part 1 holds your own genres, the TV channels and, when they fit, the streaming services. The full list (865) is too long for
+// Stremio next to the channels, so it then goes into parts of its own, by first letter: "📺 Streaming services A–J", …
+const SVC_CAP = 15500;
+const SPLITS = new WeakMap();      // worked out once per request (the same settings are asked for several times)
+function serviceParts(user, t) {
+  const s = user.settings, no = (s.providers || []).length < 100 ? new Set() : t === "series" ? NO_SERIES : NO_FILMS;      // a short list shows all you picked
+  const names = normalizeProviders(s.providers).filter(p => !no.has(canonicalService(p.name))).map(p => showName(p.name).trim()).sort((a, b) => AZ.compare(a, b));
   const regions = s.regions && s.regions.length ? s.regions : [s.region || "US"];
-  const t = type === "series" ? "series" : "movie";
-  return {
-    id: `${ADDON_ID}.allservices.${t}`, version: VERSION, name: `Mycelium · Your genres, streaming & TV (${t === "series" ? "series" : "films"})`,
-    description: `Your own genres; every streaming service you picked (${names.length}) in one Discover row, then genre, region and sort; and every TV channel's and service's own shows and films.`,
-    logo: origin + "/logo.svg", types: [t], idPrefixes: ["tt"], resources: ["catalog"],
-    catalogs: [...mineCat(user, t, lists), ...(names.length ? [{ type: t, id: "svc", name: `📺 Streaming services`, extra: [
-      { name: "service", isRequired: true, options: names }, skip, { name: "genre", options: genreNames(t) },
-      ...(regions.length > 1 ? [{ name: "region", options: regions.map(regionLabel) }] : []), { name: "sort_by", options: SHORT_SORTS }] }] : []), ...famCats(t).filter(x => x.fam === "channels").map(x => x.cat)].map(forPhones),
-    behaviorHints: { configurable: true, configurationRequired: false },
-  };
+  const cat = (options, label) => forPhones({ type: t, id: "svc", name: "📺 Streaming services" + label, extra: [{ name: "service", isRequired: true, options }, skip, { name: "genre", options: genreNames(t) },
+    ...(regions.length > 1 ? [{ name: "region", options: regions.map(regionLabel) }] : []), { name: "sort_by", options: SHORT_SORTS }] });
+  return { names, cat };
+}
+const channelCats = t => famCats(t).filter(x => x.fam === "channels").map(x => forPhones(x.cat));
+function svcSplit(user, t, mine = []) {
+  const k = t + JSON.stringify(mine).length, done = SPLITS.get(user.settings) || {};
+  if (!done[k]) { done[k] = splitServices(user, t, mine); SPLITS.set(user.settings, done); }
+  return done[k];
+}
+function splitServices(user, t, mine) {
+  const { names, cat } = serviceParts(user, t), long = x => JSON.stringify(x).length;
+  if (!names.length) return [];
+  const whole = cat(names, "");
+  if (long(whole) + long(channelCats(t)) + long(mine) <= SVC_CAP) return [whole];
+  // letters stay together, so a service is in the part its first letter says
+  const letter = n => { const c = n.normalize("NFKD").replace(/[^\p{L}\p{N}]/gu, "").charAt(0).toUpperCase(); return /[A-Z]/.test(c) ? c : /\p{L}/u.test(c) ? "Z" : "A"; };
+  const room = SVC_CAP - 1500 - long(cat([], "")), want = Math.ceil(long(names) / room), each = long(names) / want, groups = new Map();
+  for (const n of names) groups.set(letter(n), [...(groups.get(letter(n)) || []), n]);
+  const parts = [[]], first = [], last = []; let n = 0;
+  for (const [c, list] of [...groups].sort((a, b) => a[0] < b[0] ? -1 : 1)) {
+    const size = long(list);
+    if (n && (n + size > room || (parts.length < want && n + size / 2 > each))) { parts.push([]); n = 0; }
+    const k = parts.length - 1; parts[k].push(...list); first[k] ||= c; last[k] = c; n += size;
+  }
+  last[parts.length - 1] = "Z"; first[0] = "A";
+  return Object.assign(parts.map((p, k) => cat(p, parts.length > 1 ? ` ${first[k]}–${last[k]}` : "")), { apart: true });
+}
+/** How many "streaming" add-ons a copy has for a type: 1, or 1 and as many as its services need. */
+export function svcPartCount(user, t, lists = []) { const svc = svcSplit(user, t, mineCat(user, t, lists)); return svc.apart ? svc.length + 1 : 1; }
+export function allServicesManifest(user, origin, type, lists = [], part = 1) {
+  const t = type === "series" ? "series" : "movie", kind = t === "series" ? "series" : "films", mine = mineCat(user, t, lists), svc = svcSplit(user, t, mine), split = !!svc.apart;
+  if (part > 1 && !(split && svc[part - 2])) return null;
+  const base = { version: VERSION, logo: origin + "/logo.svg", types: [t], idPrefixes: ["tt"], resources: ["catalog"], behaviorHints: { configurable: true, configurationRequired: false } };
+  if (part > 1) return { ...base, id: `${ADDON_ID}.allservices${part}.${t}`, name: `Mycelium · ${svc[part - 2].name.replace("📺 ", "")} (${kind})`,
+    description: "Every streaming service you picked with these first letters, in one Discover row, then genre, region and sort.", catalogs: [svc[part - 2]] };
+  return { ...base, id: `${ADDON_ID}.allservices.${t}`, name: `Mycelium · Your genres${split ? "" : ", streaming"} & TV channels (${kind})`,
+    description: `Your own genres; every TV channel's and service's own shows and films${split ? " (streaming services are in the add-ons next to this one)" : "; and every streaming service you picked in one Discover row, then genre, region and sort"}.`,
+    catalogs: [...mine, ...(split ? [] : svc), ...channelCats(t)] };
 }
 
 // Watch History: its own add-on (same host and account system as Mycelium, own name)

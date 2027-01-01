@@ -22,6 +22,8 @@ import { NEW_ROWS26 } from "./newrows26.js";
 import { NEW_ROWS27 } from "./newrows27.js";
 import { NEW_ROWS19 } from "./rows19.js";
 import { CHANNELS18 } from "./channels18.js";
+import { CHANNELS28 } from "./channels28.js";
+import { NEW_ROWS28 } from "./newrows28.js";
 import { FANEDIT_ROWS } from "./fanedits.js";
 import { CURATED6, ADD_ITEMS6, FUTURES_MORE2 } from "./curated6.js";
 import { CURATED7, ADD_ITEMS7 } from "./curated7.js";
@@ -1039,7 +1041,7 @@ function authorRows() {
 export const FEEDS = { infochammel: { name: "InfoChammel", channel: "UCqxwJUhoXxqqqBepxcL1vUg", about: "Davy Force's satirical TV channel: teletext, infomercials and live shows that parody 500 channels of nothing. On YouTube since 2012. These are its newest videos, and they play here." } };
 const FEED_ROW = { id: "ch-infochammel", name: "InfoChammel", type: "series", family: "channels", feed: "infochammel", items: [] };
 const REPLACED = { "doc-kidscience": "doc-edu-kids", "oldsploitation-series": "tv-grow-old", ...Object.fromEntries(["ile", "sei", "ese", "lii", "eie", "lsi", "sle", "iei", "see", "ili", "lie", "esi", "lse", "eii", "iee", "sli"].map(t => [`vb-soc-${t}`, `ty-${t}`])) };
-for (const r of [...NEW_ROWS, ...NEW_ROWS3, ...NEW_ROWS14, ...NEW_ROWS15, ...SUCC_ROWS, ...ANTE_ROWS, ...NEW_ROWS18, ...NEW_ROWS19, ...NEW_ROWS25, ...NEW_ROWS26, ...NEW_ROWS27, ...CHANNELS18, ...FANEDIT_ROWS, FEED_ROW, ...CURATED, ...CURATED2, ...CURATED3, ...CURATED4, ...CURATED5, ...CURATED6, ...CURATED7, ...CURATED8, ...CURATED9, ...CURATED10, ...authorRows()].filter(r => r.id !== "ar-youtubers-made" && !REPLACED[r.id])) {   // films made by YouTubers come as hits and misses
+for (const r of [...NEW_ROWS, ...NEW_ROWS3, ...NEW_ROWS14, ...NEW_ROWS15, ...SUCC_ROWS, ...ANTE_ROWS, ...NEW_ROWS18, ...NEW_ROWS19, ...NEW_ROWS25, ...NEW_ROWS26, ...NEW_ROWS27, ...NEW_ROWS28, ...CHANNELS18, ...CHANNELS28, ...FANEDIT_ROWS, FEED_ROW, ...CURATED, ...CURATED2, ...CURATED3, ...CURATED4, ...CURATED5, ...CURATED6, ...CURATED7, ...CURATED8, ...CURATED9, ...CURATED10, ...authorRows()].filter(r => r.id !== "ar-youtubers-made" && !REPLACED[r.id])) {   // films made by YouTubers come as hits and misses
   if (MG_BY_ID[r.id]) continue;
   const m = { ...r, ...(r.items ? { items: r.items.map(x => ({ ...x })) } : {}) };
   if (m.hidden) { m.long = m.tag = m.name; MG_BY_ID[m.id] = m; continue; }      // repeats another row: only older installs still open it

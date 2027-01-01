@@ -88,13 +88,18 @@ export async function insertMany(env, table, cols, rows, tail = "ON CONFLICT DO 
 }
 
 // ── users ────────────────────────────────────────────────────────────────────
-// The full list of streaming services is 79 KB. It is the same for everyone who hasn't changed it, so it is stored as the
+// The full list of streaming services is 125 KB. It is the same for everyone who hasn't changed it, so it is stored as the
 // word "full" and filled in again when read. Without this, new accounts filled the free 500 MB database.
 const FULL_PROVIDERS = JSON.stringify(FULL_SETUP.providers);
-export const packSettings = s => JSON.stringify(JSON.stringify(s.providers) === FULL_PROVIDERS ? { ...s, providers: "full" } : s);
+const OLD_FULL = { n: 456, length: 78817, mark: "2igqxd" };     // the full list until 0.27.0, which some copies hold in full
+const mark = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); };
+const isOldFull = p => { if (!Array.isArray(p) || p.length !== OLD_FULL.n) return false; const t = JSON.stringify(p); return t.length === OLD_FULL.length && mark(t) === OLD_FULL.mark; };
+Object.freeze(FULL_SETUP.providers);
+export const packSettings = s => JSON.stringify(s.providers === FULL_SETUP.providers || JSON.stringify(s.providers) === FULL_PROVIDERS ? { ...s, providers: "full" } : s);
 export function unpackSettings(text) {
   const s = JSON.parse(text || "{}");
-  if (s.providers === "full") s.providers = structuredClone(FULL_SETUP.providers);
+  // a copy still holding last year's full list never changed it, so it moves on to today's
+  if (s.providers === "full" || isOldFull(s.providers)) s.providers = FULL_SETUP.providers;
   return s;
 }
 export const rowToUser = r => r && { ...r, settings: mergeSettings(unpackSettings(r.settings)) };
@@ -214,7 +219,7 @@ export async function catalogueItems(env, key) {
 
 /** Titles TMDB never tagged, that belong in this microgenre by their description or by Wikidata (sorted.sql), best known first. */
 export async function sortedItems(env, row) {
-  const ck = "sorted:8:" + row, hit = await cacheGet(ck);
+  const ck = "sorted:9:" + row, hit = await cacheGet(ck);
   if (hit) return hit;
   let out = [];
   try {

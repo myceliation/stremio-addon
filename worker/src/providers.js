@@ -59,7 +59,20 @@ export const showName = n => String(n || "")
   .replace(/\s+Roku Premium\s+Channels?$/i, " (Roku)").replace(/\s+(Roku|Pluto TV|Samsung TV Plus)\s+Channels?$/i, " ($1)")
   .replace(/\s+Channels?$/i, "");
 const nicer = (a, b) => (!a ? b : (b.length < a.length && !/channel|with ads/i.test(b)) || /channel|with ads/i.test(a) ? b : a);
+const DONE = new WeakMap();      // the shared full list (865 services) is worked out once, not on every request
 export function normalizeProviders(list) {
+  if (!Array.isArray(list) || !Object.isFrozen(list)) return normalized(list);
+  if (!DONE.has(list)) DONE.set(list, normalized(list));
+  return DONE.get(list).slice();
+}
+/** A service by the name in a menu, or by its key, also as older menus wrote it: "Starz (Amazon)", "starz-amazon-channel". */
+export function findService(list, name, key) {
+  const all = normalizeProviders(list), want = String(name || "").trim();
+  if (key) { const k = canonicalService(key.replace(/-/g, " ")).replace(/\+/g, ""); return all.find(x => x.key === key) || all.find(x => canonicalService(x.name).replace(/\+/g, "") === k) || null; }
+  const c = want && canonicalService(want.replace(/\s+\((Amazon|Apple TV|Roku|Pluto TV|Samsung TV Plus)\)$/i, ""));
+  return want ? all.find(x => x.name.trim() === want || showName(x.name).trim() === want) || all.find(x => canonicalService(x.name) === c) || null : null;
+}
+function normalized(list) {
   const out = new Map();
   for (const p of list || []) {
     let e = null;

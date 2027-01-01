@@ -1,6 +1,6 @@
 import { namedGenres, crossing } from "./mixer.js";
 import { tmdb } from "./tmdb.js";
-import { MOVIE_GENRES, TV_GENRES, normalizeProviders, showName } from "./providers.js";
+import { MOVIE_GENRES, TV_GENRES, findService } from "./providers.js";
 import { MG_BY_ID, futureItems, FILED } from "./microgenres.js";
 import { today, daysAgo, cacheGet, cachePut, room } from "./util.js";
 
@@ -157,7 +157,7 @@ export const BUILDERS = {
 
   // A streaming service. The Region dropdown picks which country's catalogue (of the regions you chose).
   async provider(type, extra, ctx, arg) {
-    const p = normalizeProviders(ctx.settings.providers).find(x => x.key === arg)
+    const p = (arg && findService(ctx.settings.providers, null, arg))
       || (/^[\d|]+$/.test(arg || "") ? { ids: { "*": arg } } : null);     // old numeric ids
     if (!p) return null;
     const regions = ctx.settings.regions && ctx.settings.regions.length ? ctx.settings.regions : [ctx.settings.region || "US"];
@@ -184,8 +184,7 @@ export const BUILDERS = {
 
   // "All streaming films / series": the service comes from the Service dropdown
   async allServices(type, extra, ctx) {
-    const want = String(extra.service || "").trim();
-    const p = normalizeProviders(ctx.settings.providers).find(x => x.name.trim() === want || showName(x.name).trim() === want);
+    const p = findService(ctx.settings.providers, extra.service);
     return p ? this.provider(type, extra, ctx, p.key) : null;
   },
 

@@ -25,6 +25,10 @@ ok(!MICROGENRES.some(m => /^(Starring|Directed by) (?!women)/.test(m.name)), "on
 const T = (await (await fetch(O + "/api/new", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).json()).token;
 const kb = {};
 for (const t of ["movie", "series"]) for (let i = 1; i <= mgPartCount(t); i++) { const s = await (await fetch(`${O}/${T}/microgenres${i > 1 ? i : ""}/${t}/manifest.json`)).text(); kb[t + i] = s.length; ok(s.length < 17500, `add-on ${t} ${i} is ${s.length} bytes`); ok((JSON.parse(s).catalogs || []).length > 0, `add-on ${t} ${i} did not open: ${s.slice(0, 60)}`); }
+// the streaming services are split over add-ons of their own when there are too many for one
+const links = await (await fetch(`${O}/${T}/api/addons`)).json(); let services = 0;
+for (const u of links.filter(u => /\/allservices/.test(u))) { const r = await fetch(u.replace(/^https?:\/\/[^/]+/, O)), s = await r.text(), c = (JSON.parse(s).catalogs || []).find(c => c.id === "svc"); ok(r.ok && s.length < 17500, `${u.split("/").slice(4).join("/")} is ${s.length} bytes`); if (c) services += c.extra[0].options.length; }
+ok(services > 1200, `only ${services} services in the menus`); kb.services = services;
 console.log("add-on sizes", JSON.stringify(kb));
 for (const [f, t, n] of [["bengal", "movie", "Feluda"], ["indialang", "movie", "Tamil: 1970s and 80s"], ["hktw", "series", "TVB classics"], ["docsworld", "movie", "Docs from France"], ["versions", "movie", "Alternate cuts"], ["bengal", "movie", "All"]]) {
   const j = await (await fetch(`${O}/${T}/microgenres6/${t}/catalog/${t}/mgf.${f}/genre=${encodeURIComponent(n)}.json`)).json().catch(() => ({})); ok((j.metas || []).length > 3, `an older install's ${f} > ${n} opened empty`); }

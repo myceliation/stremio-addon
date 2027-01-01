@@ -1,5 +1,5 @@
 import { json, html, CORS, parseExtra, cacheGet, cachePut, ALS, countingDB, used, spend, room } from "./util.js";
-import { buildManifest, historyManifest, publicManifest, subsManifest, subsOn, SUBS_ID, SURPRISE_ANY, ADDON_ID, HISTORY_ID, servicePacks, packManifest, VERSION, allServicesManifest, microgenresManifest, sidesManifest, mgPartPath, mgPartCount, libraryManifest, libPartCount, LIB_ALL, fromPhones, sideShown } from "./manifest.js";
+import { buildManifest, historyManifest, publicManifest, subsManifest, subsOn, SUBS_ID, SURPRISE_ANY, ADDON_ID, HISTORY_ID, servicePacks, packManifest, VERSION, allServicesManifest, svcPartCount, microgenresManifest, sidesManifest, mgPartPath, mgPartCount, libraryManifest, libPartCount, LIB_ALL, fromPhones, sideShown } from "./manifest.js";
 import { sidesSpec, warMore, SIDE_ALL } from "./sides.js";
 import { BUILD } from "./build.js";
 import { CAT_ROWS } from "./catrows.js";
@@ -157,11 +157,11 @@ async function route(req, env, ctx, url, origin, p) {
       catch { return json({ metas: [] }); }
     }
   }
-  if ((p[1] === "services" || p[1] === "allservices" || /^microgenres\d{0,2}$/.test(p[1] || "") || p[1] === "sides") && p[2]) {
+  if ((p[1] === "services" || /^allservices\d?$/.test(p[1] || "") || /^microgenres\d{0,2}$/.test(p[1] || "") || p[1] === "sides") && p[2]) {
     if (p[3] === "manifest.json") {
       const m = p[1] === "services" ? packManifest(user, origin, await S.getLists(env, user.uid), +p[2])
         : /^microgenres\d{0,2}$/.test(p[1]) ? microgenresManifest(user, origin, p[2], +p[1].slice(11) || 1)
-        : p[1] === "sides" ? sidesManifest(user, origin, p[2]) : allServicesManifest(user, origin, p[2], await S.getLists(env, user.uid));
+        : p[1] === "sides" ? sidesManifest(user, origin, p[2]) : allServicesManifest(user, origin, p[2], await S.getLists(env, user.uid), +p[1].slice(11) || 1);
       return m ? json(tvSafe(user, m), 200, { "cache-control": "max-age=60" }) : json({ error: "no such pack" }, 404);
     }
     if (p[3] === "catalog") {
@@ -457,10 +457,10 @@ async function api(req, env, ctx, url, origin, user, p) {
       const C = await S.shortCode(env, user);
       return json(Object.entries(await freshAddons(env, user, origin)).map(([u, m]) => ({ url: u.replace(`/${T}/`, `/${C}/`), name: m.name })));
     }
-    const packs = servicePacks(user, origin, await S.getLists(env, user.uid));
+    const own = await S.getLists(env, user.uid), packs = servicePacks(user, origin, own);
     return json([`${origin}/${T}/manifest.json`, ...(user.settings.rows.historyAddon ? [`${origin}/${T}/history/manifest.json`] : []),
       ...(user.settings.rows.library ? ["movie", "series"].flatMap(t => Array.from({ length: libPartCount(user, t) }, (_, i) => `${origin}/${T}/library${i ? i + 1 : ""}/${t}/manifest.json`)) : []),
-      `${origin}/${T}/allservices/movie/manifest.json`, `${origin}/${T}/allservices/series/manifest.json`,   // ✎ your genres, 📺 services and channels
+      ...["movie", "series"].flatMap(t => Array.from({ length: svcPartCount(user, t, own) }, (_, i) => `${origin}/${T}/allservices${i ? i + 1 : ""}/${t}/manifest.json`)),   // ✎ your genres, 📺 services and channels
       ...["movie", "series"].flatMap(t => Array.from({ length: mgPartCount(t) }, (_, i) => `${origin}/${T}/microgenres${i ? i + 1 : ""}/${t}/manifest.json`)),
       `${origin}/${T}/sides/movie/manifest.json`, `${origin}/${T}/sides/series/manifest.json`,
       ...packs.map((_, i) => `${origin}/${T}/services/${i + 1}/manifest.json`),
@@ -618,7 +618,7 @@ function sanitizeSettings(s, old = {}) {
   if (!out.regions.length) out.regions = ["US"];
   out.region = out.regions[0];
   out.displayName = String(s.displayName || "").slice(0, 40);
-  out.providers = normalizeProviders(s.providers).map(({ name, ids }) => ({ name, ids })).slice(0, 500);
+  out.providers = normalizeProviders(s.providers).map(({ name, ids }) => ({ name, ids })).slice(0, 1500);
   out.microgenres = (s.microgenres || []).filter(x => MICROGENRES.some(m => m.id === x)).slice(0, 20);
   out.custom = (s.custom || []).slice(0, 15).map((c, i) => ({
     id: /^[\w-]{1,24}$/.test(c.id || "") ? c.id : "c" + Date.now().toString(36) + i, name: String(c.name || c.query || "").slice(0, 60),
@@ -1067,7 +1067,7 @@ async function freshAddons(env, user, origin) {
                   ...(user.settings.rows.historyAddon ? { [`${origin}/${T}/history/manifest.json`]: historyManifest(user, origin) } : {}) };
   if (user.settings.rows.library) for (const t of ["movie", "series"]) for (let i = 1; i <= libPartCount(user, t); i++) fresh[`${origin}/${T}/library${i > 1 ? i : ""}/${t}/manifest.json`] = libraryManifest(user, origin, t, i);
   // Discover's order: Library, ✎ your own genres + streaming & TV, the microgenre families, wars last
-  for (const t of ["movie", "series"]) fresh[`${origin}/${T}/allservices/${t}/manifest.json`] = allServicesManifest(user, origin, t, lists);
+  for (const t of ["movie", "series"]) for (let i = 1; i <= svcPartCount(user, t, lists); i++) fresh[`${origin}/${T}/allservices${i > 1 ? i : ""}/${t}/manifest.json`] = allServicesManifest(user, origin, t, lists, i);
   for (const t of ["movie", "series"]) for (let i = 1; i <= mgPartCount(t); i++) fresh[`${origin}/${T}/microgenres${i > 1 ? i : ""}/${t}/manifest.json`] = microgenresManifest(user, origin, t, i);
   for (const t of ["movie", "series"]) fresh[`${origin}/${T}/sides/${t}/manifest.json`] = sidesManifest(user, origin, t);
   servicePacks(user, origin, lists).forEach((_, i) => { fresh[`${origin}/${T}/services/${i + 1}/manifest.json`] = packManifest(user, origin, lists, i + 1); });
