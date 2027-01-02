@@ -56,7 +56,8 @@ execSync("node scripts/build-ui.mjs", { stdio: "inherit" });
 execSync("node scripts/stamp.mjs", { stdio: "inherit" });    // after the plugin is bundled into src/
 // 3b. deploy the code
 console.log("\nDeploying…");
-const dep = run(["deploy"]);
+execSync("node scripts/pack.mjs", { stdio: "inherit" });
+const dep = run(["deploy", ".packed/src/index.js"]);
 if (dep.status !== 0) process.exit(dep.status || 1);
 
 // 4. secrets (only asked for if missing)

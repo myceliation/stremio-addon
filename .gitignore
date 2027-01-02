@@ -53,3 +53,4 @@ worker/.mixrows-loaded
 worker/.sorted-loaded
 worker/.youtube-loaded
 worker/.hosts-loaded
+worker/.packed/
