@@ -1,7 +1,8 @@
 // Made for Guy. Checks the genre rows against a running copy: node test/genres.mjs [address] [how many new rows to open]
 import { MICROGENRES, MG_BY_ID, FAMILIES, FAMILY_GROUPS, familiesOf, mgByName, matchMicrogenres } from "../src/microgenres.js";
 import { CURATED10 } from "../src/curated10.js";
-import { mgPartCount, mgPartPath } from "../src/manifest.js";
+import { mgPartCount, mgPartPath, wander } from "../src/manifest.js";
+import { NEW_ROWS30 } from "../src/newrows30.js";
 import { MOVED } from "../src/moved.js";
 import { THIN_CHANNELS } from "../src/otherchannels.js";
 import { mergeSettings, FULL_SETUP } from "../src/store.js";
@@ -27,6 +28,13 @@ ok(!MICROGENRES.some(m => /^(Starring|Directed by) (?!women)/.test(m.name)), "on
 // services by the names older menus used
 for (const n of [...PROVIDERS.map(p => p.name), "Criterion"]) ok(findService(FULL_SETUP.providers, n), `older menus' ${n} opens nothing on the full list`);
 for (const p of PROVIDERS) ok(findService(FULL_SETUP.providers, null, slug(p.name)), `an older Home row for ${p.name} opens nothing`);
+// Amnesia sits somewhere else each day, never first or last, and nothing else moves or goes missing
+{
+  const l = MICROGENRES.filter(m => m.type === "movie" && familiesOf(m).includes("scifi")), at = Array.from({ length: 30 }, (_, i) => wander(l, "2027-03-" + i)), spots = at.map(x => x.findIndex(m => m.wanders));
+  ok(new Set(spots).size > 10 && spots.every(i => i > 0 && i < l.length - 1), "Amnesia stays put: " + spots.join(" "));
+  ok(at.every(x => x.length === l.length && x.filter(m => !m.wanders).every((m, i) => m === l.filter(y => !y.wanders)[i])), "another genre moved with Amnesia");
+  for (const t of ["movie", "series"]) for (const n of ["Amnesia", "Memory loss"]) ok((mgByName(n, t, "scifi") || {}).wanders, `${t} ${n} opens nothing`);
+}
 // small channels share one row, and an older install's own name for one still opens it
 const other = MG_BY_ID["other-channels-series"];
 ok(other.name === "Other channels" && mgByName("Other channels", "series", "channels") === other && mgByName("Everything else", "series", "channels") === other, "Other channels doesn't open");
@@ -41,6 +49,8 @@ ok(services > 1200, `only ${services} services in the menus`); kb.services = ser
 console.log("add-on sizes", JSON.stringify(kb));
 for (const [f, t, n] of [["bengal", "movie", "Feluda"], ["indialang", "movie", "Tamil: 1970s and 80s"], ["hktw", "series", "TVB classics"], ["docsworld", "movie", "Docs from France"], ["versions", "movie", "Alternate cuts"], ["bengal", "movie", "All"]]) {
   const j = await (await fetch(`${O}/${T}/microgenres6/${t}/catalog/${t}/mgf.${f}/genre=${encodeURIComponent(n)}.json`)).json().catch(() => ({})); ok((j.metas || []).length > 3, `an older install's ${f} > ${n} opened empty`); }
+for (const r of [...NEW_ROWS30, MG_BY_ID["memory-loss"], MG_BY_ID["memory-loss-series"]]) { const f = familiesOf(MG_BY_ID[r.id])[0];
+  const j = await (await fetch(`${O}/${T}/${mgPartPath(r.type, f)}/${r.type}/catalog/${r.type}/mgf.${f}/microgenre=${encodeURIComponent(MG_BY_ID[r.id].name)}.json`)).json().catch(() => ({})); ok((j.metas || []).length >= Math.min(20, r.items.length), `${r.type} ${r.name}: ${(j.metas || []).length} of ${r.items.length}`); }
 // every hand-picked and region row's first page, plus a spread of the others
 const step = Math.max(1, Math.floor(SHOWN.length / N)), pick = SHOWN.filter((r, i) => i % step === 0); let empty = 0;
 for (let i = 0; i < pick.length; i += 6) await Promise.all(pick.slice(i, i + 6).map(async r => { const m = MG_BY_ID[r.id];

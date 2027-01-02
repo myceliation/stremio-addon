@@ -8,7 +8,7 @@ import { COUNTRY_NAMES, TMDB_SORTS, WIDE_COUNTRIES } from "./catalogs.js";
 import { warsFor, warDecade, MADE_IN, SIDE_ALL, SIDE_OTHER, KINDS } from "./sides.js";
 
 export const ADDON_ID = "community.myceliation.mycelium";
-export const VERSION = "0.29.0";
+export const VERSION = "0.30.0";
 
 const skip = { name: "skip" };
 export const SURPRISE_ANY = "Any two genres";
@@ -235,12 +235,21 @@ export const byDropdown = (a, b, fam) => edge(a) - edge(b) || (fam === "places" 
 // The families are split over two add-ons per type (Stremio refuses an add-on whose description gets too big):
 // part 1 takes families in order until it holds about half of the total.
 // The dropdowns are the same for everyone, so they are sorted once and kept (until the year changes).
+// Amnesia forgets where it lives: it sits somewhere else in its dropdown every day. (A copy in Stremio shows the spot it had when it was last updated.)
+// The day decides the spot, so every part of one install agrees. Never the first place ("All") or the last ("Everything else").
+const today = () => new Date().toISOString().slice(0, 10);
+export function wander(list, day = today()) {
+  const roam = list.filter(m => m.wanders); if (!roam.length || list.length < 4) return list;
+  const rest = list.filter(m => !m.wanders);
+  for (const m of roam) { let h = 2166136261; for (const c of day + m.id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; rest.splice(1 + (h >>> 0) % (rest.length - 1), 0, m); }
+  return rest;
+}
 const FAM_CATS = {};
-const famCats = t => { const k = t + new Date().getUTCFullYear(); return (FAM_CATS[k] ||= sortFamCats(t)); };
+const famCats = t => { const k = today(); if (FAM_CATS.day !== k) { FAM_CATS.day = k; FAM_CATS.movie = FAM_CATS.series = null; } return (FAM_CATS[t] ||= sortFamCats(t)); };
 const sortFamCats = t => FAMILIES.map(([fam, label]) => {
   // "All: …" first, the family's "Everything else" last
-  const names = MICROGENRES.filter(m => m.type === t && !sideShown(m) && familiesOf(m).includes(fam))
-    .sort((a, b) => byDropdown(a, b, fam)).map(m => m.name);
+  const names = wander(MICROGENRES.filter(m => m.type === t && !sideShown(m) && familiesOf(m).includes(fam))
+    .sort((a, b) => byDropdown(a, b, fam))).map(m => m.name);
   return names.length ? { fam, cat: { type: t, id: `mgf.${fam}`, name: `${fam === "channels" ? "📺" : "🍄"} ${label}`, extra: [{ name: "microgenre", isRequired: true, options: names }, skip,
     { name: "genre", options: genreNames(t) }, { name: "year", options: years(t) },
     ...(["prejudice", "war", "world", "china", "eras", "awards", "docs", "nature"].includes(fam) ? [{ name: "country", options: Object.keys(WIDE_COUNTRIES) }] : []), { name: "sort_by", options: SHORT_SORTS }] } } : null;
