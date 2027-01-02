@@ -4,6 +4,7 @@ import { CURATED10 } from "../src/curated10.js";
 import { mgPartCount, mgPartPath, wander } from "../src/manifest.js";
 import { NEW_ROWS30 } from "../src/newrows30.js";
 import { TROPE_ROWS } from "../src/tropes32.js";
+import { NEW_ROWS33, BACK33 } from "../src/rows33.js";
 import { MOVED } from "../src/moved.js";
 import { THIN_CHANNELS } from "../src/otherchannels.js";
 import { mergeSettings, FULL_SETUP } from "../src/store.js";
@@ -47,7 +48,8 @@ for (const [f, old, now] of [["mood", "Feel: warm and cold at once", "Feel: warm
 // small channels share one row, and an older install's own name for one still opens it
 const other = MG_BY_ID["other-channels-series"];
 ok(other.name === "Other channels" && mgByName("Other channels", "series", "channels") === other && mgByName("Everything else", "series", "channels") === other, "Other channels doesn't open");
-ok(THIN_CHANNELS.every(id => MG_BY_ID[id] && !MICROGENRES.includes(MG_BY_ID[id]) && mgByName(MG_BY_ID[id].name, MG_BY_ID[id].type, "channels") === MG_BY_ID[id]), "a small channel is still listed, or its old name is lost");
+ok(BACK33.every(id => MICROGENRES.includes(MG_BY_ID[id]) && mgByName(MG_BY_ID[id].name, MG_BY_ID[id].type, "channels") === MG_BY_ID[id]), "a channel that filled up is not back in the list");
+ok(THIN_CHANNELS.filter(id => !BACK33.includes(id)).every(id => MG_BY_ID[id] && !MICROGENRES.includes(MG_BY_ID[id]) && mgByName(MG_BY_ID[id].name, MG_BY_ID[id].type, "channels") === MG_BY_ID[id]), "a small channel is still listed, or its old name is lost");
 const T = (await (await fetch(O + "/api/new", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).json()).token;
 const kb = {};
 for (const t of ["movie", "series"]) for (let i = 1; i <= mgPartCount(t); i++) { const s = await (await fetch(`${O}/${T}/microgenres${i > 1 ? i : ""}/${t}/manifest.json`)).text(); kb[t + i] = s.length; ok(s.length < 17500, `add-on ${t} ${i} is ${s.length} bytes`); ok((JSON.parse(s).catalogs || []).length > 0, `add-on ${t} ${i} did not open: ${s.slice(0, 60)}`); }
@@ -71,6 +73,18 @@ for (const r of [...NEW_ROWS30, MG_BY_ID["memory-loss"], MG_BY_ID["memory-loss-s
     if ((j.metas || []).length < 14) { few++; console.log("THIN", r.id, (j.metas || []).length); } }));
   ok(!few, few + " trope rows opened thin");
   const y = await (await fetch(`${O}/${T}/${mgPartPath("movie", "tropes")}/movie/catalog/movie/mgf.tropes/microgenre=All&year=1980s.json`)).json().catch(() => ({})); ok((y.metas || []).length > 20 && y.metas.every(m => /^198/.test(String(m.releaseInfo || "198"))), "a trope row ignores the year");
+}
+// channels with what they bought in too, anime, and animation by country (0.33.0)
+{
+  const open = async (id, fam, skip = 0) => { const m = MG_BY_ID[id], n = (m.as && m.as[fam]) || m.name; return ((await (await fetch(`${O}/${T}/${mgPartPath(m.type, fam)}/${m.type}/catalog/${m.type}/mgf.${fam}/microgenre=${encodeURIComponent(n)}${skip ? "&skip=" + skip : ""}.json`)).json().catch(() => ({}))).metas || []); };
+  let few = 0; const L = NEW_ROWS33.filter((r, i) => i % 3 === 0);
+  for (let i = 0; i < L.length; i += 8) await Promise.all(L.slice(i, i + 8).map(async r => { const k = (await open(r.id, r.family)).length; if (k < (/^a3-saga/.test(r.id) ? 6 : 12)) { few++; console.log("THIN", r.id, k); } }));
+  ok(!few, few + " of the 0.33.0 genres opened thin");
+  const all = []; for (let p = 0, l; p < 12 && (l = await open("ch-adult-swim", "channels", all.length)).length; p++) all.push(...l.map(x => x.id));
+  for (const [i, n] of [["tt0182576", "Family Guy"], ["tt0213338", "Cowboy Bebop"], ["tt0149460", "Futurama"], ["tt2861424", "Rick and Morty"]]) ok(all.includes(i), "Adult Swim is missing " + n);
+  const as = (await open("cf-adult-swim", "channels")).map(x => x.id), cn = (await open("cf-cartoon-network", "channels")).map(x => x.id); ok(as.length > 50 && cn.length > 50 && as.filter(x => cn.includes(x)).length < 15, "Adult Swim's and Cartoon Network's films are mixed");
+  const fl = FAMILIES.map(x => x[0]); ok(fl.indexOf("tropes") === fl.indexOf("craft") + 1, "Tropes is not right below Filmmaking craft");
+  ok((mgByName("TV movies: Nickelodeon, Cartoon N.", "movie", "channels") || {}).id === "tvm-nick", "an old channel name no longer opens");
 }
 // every hand-picked and region row's first page, plus a spread of the others
 const step = Math.max(1, Math.floor(SHOWN.length / N)), pick = SHOWN.filter((r, i) => i % step === 0); let empty = 0;

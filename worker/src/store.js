@@ -219,7 +219,7 @@ export async function catalogueItems(env, key) {
 
 /** Titles TMDB never tagged, that belong in this microgenre by their description or by Wikidata (sorted.sql), best known first. */
 export async function sortedItems(env, row) {
-  const ck = "sorted:12:" + row, hit = await cacheGet(ck);
+  const ck = "sorted:13:" + row, hit = await cacheGet(ck);
   if (hit) return hit;
   let out = [];
   try {

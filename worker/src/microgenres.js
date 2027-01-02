@@ -27,6 +27,7 @@ import { THIN_CHANNELS, OTHER_TITLES } from "./otherchannels.js";
 import { NEW_ROWS28 } from "./newrows28.js";
 import { NEW_ROWS30, MORE30 } from "./newrows30.js";
 import { TROPE_ROWS } from "./tropes32.js";
+import { NEW_ROWS33, NETS33, BACK33 } from "./rows33.js";
 import { FANEDIT_ROWS } from "./fanedits.js";
 import { CURATED6, ADD_ITEMS6, FUTURES_MORE2 } from "./curated6.js";
 import { CURATED7, ADD_ITEMS7 } from "./curated7.js";
@@ -900,8 +901,6 @@ export const FAMILIES = [
   // the basics and the canon, with the worst next to the eras
   ["normal", "Normal genres"], ["collections", "Collections & canons"], ["awards", "Festivals & awards"], ["favourites", "Famous people's picks"],
   ["studios", "Studios"], ["authors", "Authors A–L"], ["authors2", "Authors M–Z"], ["adapted", "Adaptations & myths"], ["eras", "Eras, decades & firsts"], ["razzies", "Razzies & the worst"],
-  // by trope: the ones with no better home (love tropes are in Love, funny ones in Comedy, and so on)
-  ["tropes", "Tropes"],
   // genres and moods
   ["horror", "Horror"], ["scifi", "Sci-fi, futures & fantasy"], ["crime", "Crime & thrillers"],
   ["comedy", "Comedy & satire"], ["romance", "Love & relationships"], ["mood", "Moods, endings & form"], ["vibes", "Vibes & types"],
@@ -911,20 +910,21 @@ export const FAMILIES = [
   ["india", "India & South Asia"], ["china", "China, HK & Taiwan"], ["prejudice", "Racism & propaganda"],
   ["places", "Places & settings"], ["animation", "Animation"], ["anime", "Anime"], ["docs", "Documentaries & news"], ["shorts", "Shorts, cuts & versions"],
   // subjects, then everything else
-  ["nature", "Nature & creatures"], ["arts", "Music, art & showbiz"], ["craft", "Filmmaking craft"], ["taught", "Taught in class"], ["sports", "Sports & games"], ["growing", "Family & growing up"], ["bodies", "Body, mind & hard lives"], ["holidays", "Holidays & seasons"],
+  ["nature", "Nature & creatures"], ["arts", "Music, art & showbiz"], ["craft", "Filmmaking craft"],
+  // by trope: the ones with no better home (love tropes are in Love, funny ones in Comedy, and so on)
+  ["tropes", "Tropes"],
+  ["taught", "Taught in class"], ["sports", "Sports & games"], ["growing", "Family & growing up"], ["bodies", "Body, mind & hard lives"], ["holidays", "Holidays & seasons"],
   ["life", "Everything else"],
   // wars last, next to ⚔ Wars from every side
   ["war", "War, history & westerns"],
 ];
-// the families come in six lumps; each lump is its own add-on in Stremio (so Discover's list keeps them together),
-// in this order: the basics, genres, where it's from, subjects and everything else, then war
+// the families come in four lumps; each lump is its own add-on in Stremio (so Discover's list keeps them together),
+// in this order: the basics, genres, where it's from, subjects and everything else, with war last (a part more would be missing from copies added by hand)
 export const FAMILY_GROUPS = [
   ["The basics & the canon", ["normal", "collections", "awards", "favourites", "studios", "eras", "razzies", "authors", "authors2", "adapted"]],
   ["Genres & moods", ["horror", "scifi", "apocalypse", "crime", "comedy", "romance", "mood", "vibes", "cult", "extreme"]],
   ["Where it's from & what it is", ["world", "pubtv", "india", "china", "prejudice", "places", "animation", "anime", "docs", "shorts"]],
-  ["Subjects & everything else", ["nature", "arts", "craft", "taught", "sports", "growing", "bodies", "holidays", "life"]],
-  ["Tropes", ["tropes"]],
-  ["War, history & westerns", ["war"]],
+  ["Subjects, tropes & war", ["nature", "arts", "craft", "tropes", "taught", "sports", "growing", "bodies", "holidays", "life", "war"]],
 ];
 // a row's TMDB genre counts for its family when every title must have it ("27" or "27,53"); in an either-or list
 // ("878|99|18": sci-fi or documentary or drama) only the first one does, so a Moon row isn't filed under Documentaries
@@ -1047,7 +1047,7 @@ function authorRows() {
 export const FEEDS = { infochammel: { name: "InfoChammel", channel: "UCqxwJUhoXxqqqBepxcL1vUg", about: "Davy Force's satirical TV channel: teletext, infomercials and live shows that parody 500 channels of nothing. On YouTube since 2012. These are its newest videos, and they play here." } };
 const FEED_ROW = { id: "ch-infochammel", name: "InfoChammel", type: "series", family: "channels", feed: "infochammel", items: [] };
 const REPLACED = { "doc-kidscience": "doc-edu-kids", "oldsploitation-series": "tv-grow-old", ...Object.fromEntries(["ile", "sei", "ese", "lii", "eie", "lsi", "sle", "iei", "see", "ili", "lie", "esi", "lse", "eii", "iee", "sli"].map(t => [`vb-soc-${t}`, `ty-${t}`])) };
-for (const r of [...NEW_ROWS, ...NEW_ROWS3, ...NEW_ROWS14, ...NEW_ROWS15, ...SUCC_ROWS, ...ANTE_ROWS, ...NEW_ROWS18, ...NEW_ROWS19, ...NEW_ROWS25, ...NEW_ROWS26, ...NEW_ROWS27, ...NEW_ROWS28, ...NEW_ROWS30, ...TROPE_ROWS, ...CHANNELS18, ...CHANNELS28, ...FANEDIT_ROWS, FEED_ROW, ...CURATED, ...CURATED2, ...CURATED3, ...CURATED4, ...CURATED5, ...CURATED6, ...CURATED7, ...CURATED8, ...CURATED9, ...CURATED10, ...authorRows()].filter(r => r.id !== "ar-youtubers-made" && !REPLACED[r.id])) {   // films made by YouTubers come as hits and misses
+for (const r of [...NEW_ROWS, ...NEW_ROWS3, ...NEW_ROWS14, ...NEW_ROWS15, ...SUCC_ROWS, ...ANTE_ROWS, ...NEW_ROWS18, ...NEW_ROWS19, ...NEW_ROWS25, ...NEW_ROWS26, ...NEW_ROWS27, ...NEW_ROWS28, ...NEW_ROWS30, ...TROPE_ROWS, ...NEW_ROWS33, ...CHANNELS18, ...CHANNELS28, ...FANEDIT_ROWS, FEED_ROW, ...CURATED, ...CURATED2, ...CURATED3, ...CURATED4, ...CURATED5, ...CURATED6, ...CURATED7, ...CURATED8, ...CURATED9, ...CURATED10, ...authorRows()].filter(r => r.id !== "ar-youtubers-made" && !REPLACED[r.id])) {   // films made by YouTubers come as hits and misses
   if (MG_BY_ID[r.id]) continue;
   const m = { ...r, ...(r.items ? { items: r.items.map(x => ({ ...x })) } : {}) };
   if (m.hidden) { m.long = m.tag = m.name; MG_BY_ID[m.id] = m; continue; }      // repeats another row: only older installs still open it
@@ -1148,7 +1148,7 @@ for (const [id, name, type, params] of [
 }
 // names that promised more than the row holds, and titles a list picked up by a title clash
 {
-  const RENAME = { "pt-incertae": "Plot: incertae sedis", "pt-incertae-series": "Plot: incertae sedis", "feel-warm-cold": "Feel: warm and cold", "feel-warm-cold-series": "Feel: warm and cold", "feel-hollow-full": "Feel: hollow and full", "feel-hollow-full-series": "Feel: hollow and full", "memory-loss": "Amnesia", "memory-loss-series": "Amnesia", "halloween-night": "Halloween", "halloween-night-series": "Halloween", "abandoned-unfinished": "Unfinished, shelved, finished later" };
+  const RENAME = { "cj-history-specials-fr-histoire": "Histoire TV, Toute l'Histoire", "pt-incertae": "Plot: incertae sedis", "pt-incertae-series": "Plot: incertae sedis", "feel-warm-cold": "Feel: warm and cold", "feel-warm-cold-series": "Feel: warm and cold", "feel-hollow-full": "Feel: hollow and full", "feel-hollow-full-series": "Feel: hollow and full", "memory-loss": "Amnesia", "memory-loss-series": "Amnesia", "halloween-night": "Halloween", "halloween-night-series": "Halloween", "abandoned-unfinished": "Unfinished, shelved, finished later" };
   const DROP = { "abandoned-unfinished": ["tt0291221", "tt0072389", "tt0399471", "tt0150500", "tt1468321", "tt3124454", "tt0404978", "tt4625196",
     "tt1982137", "tt0069495", "tt0071269", "tt2103264", "tt13391710", "tt0367639", "tt4320560", "tt33335215", "tt31418394"] };
   for (const [id, n] of Object.entries(RENAME)) if (MG_BY_ID[id]) MG_BY_ID[id].name = n;
@@ -1450,9 +1450,17 @@ export const TV_MAX = 34;   // aim for 25; a few say what they are in up to 34
     m.placeGroup = CITY.test(m.name) ? 3 : REGION.test(m.name) ? 2 : COUNTRY.test(m.name) ? 1 : 0;
 }
 // Channels with under 20 titles share "Other channels" (0.28.1). Their own rows leave the lists, and an install or Home row that still has one opens it as before.
+{
+  const nets = m => String((m.params || {}).with_networks || "").split("|").filter(Boolean);
+  for (const [id, n] of Object.entries(NETS33.off)) { const m = MG_BY_ID[id]; m.params.with_networks = nets(m).filter(x => !n.split("|").includes(x)).join("|"); }
+  for (const [id, n] of Object.entries(NETS33.add)) { const m = MG_BY_ID[id]; m.params = { sort_by: "vote_count.desc", ...m.params, with_networks: [...new Set([...nets(m), ...n.split("|")])].join("|") }; }
+  for (const m of MICROGENRES) if (/^ch-(be|in|ch|hk)-.+-series$/.test(m.id) && nets(m).length && !familiesOf(m).includes("channels")) { m.also = [...(m.also || []), "channels"]; FAMILIES_CACHE.delete(m.id); }
+  const nick = MG_BY_ID["tvm-nick"], cn = new Set(["tt10515852", "tt1258157", "tt1618435", "tt5480340", "tt0816671", "tt1744776", "tt1146431", "tt1782440", "tt1777608", "tt0844029", "tt1000070", "tt4189294"]);
+  nick.items = nick.items.filter(x => !cn.has(x.id)); nick.name = nick.long = nick.tag = "TV movies: Nickelodeon";
+}
 const THIN_NAMES = new Map();
 {
-  const thin = new Set(THIN_CHANNELS);
+  const thin = new Set(THIN_CHANNELS.filter(x => !BACK33.includes(x)));
   for (const t of ["movie", "series"]) {
     const o = MG_BY_ID[t === "series" ? "other-channels-series" : "other-channels"], nets = new Set(String(o.params.with_networks || "").split("|").filter(Boolean));
     for (let i = MICROGENRES.length - 1; i >= 0; i--) {
@@ -1469,7 +1477,7 @@ const THIN_NAMES = new Map();
 export const nameIn = (m, fam) => (m.as && m.as[fam]) || m.name;
 /** The row a dropdown choice means: by its TV name inside the family, else its long name, else a TV name only it has. */
 // names shortened in 0.31.1: older installs still ask for the long ones
-const WAS_CALLED = {"Plot: incertae sedis, fits nowhere": "pt-incertae", "Feel: warm and cold at once": "feel-warm-cold", "Feel: hollow and full at once": "feel-hollow-full"};
+const WAS_CALLED = {"TV movies: Nickelodeon, Cartoon N.": "tvm-nick", "History specials: fr Histoire": "cj-history-specials-fr-histoire", "Plot: incertae sedis, fits nowhere": "pt-incertae", "Feel: warm and cold at once": "feel-warm-cold", "Feel: hollow and full at once": "feel-hollow-full"};
 export function mgByName(name, type, fam) {
   if (!name) return null;
   const was = MOVED[`${type}|${fam}|${name}`];             // where an older install's list and name point now
@@ -1478,7 +1486,7 @@ export function mgByName(name, type, fam) {
   return (fam && pool.find(x => nameIn(x, fam) === name && familiesOf(x).includes(fam)))
     || (fam === "channels" && THIN_NAMES.get(type + "|" + name))
     || pool.find(x => x.long === name) || pool.find(x => x.tag === name) || pool.find(x => x.name === name)
-    || (WAS_CALLED[name] && MG_BY_ID[WAS_CALLED[name] + (type === "series" ? "-series" : "")])
+    || (WAS_CALLED[name] && MG_BY_ID[WAS_CALLED[name] + (type === "series" ? "-series" : "")] || MG_BY_ID[WAS_CALLED[name]])
     || (name === "Memory loss" && MG_BY_ID[type === "series" ? "memory-loss-series" : "memory-loss"])      // called Amnesia since 0.30.0
     || MG_BY_ID[OLD_NAMES[type + "|" + name]] || (type === "series" && name === "News: Korea" && MG_BY_ID["news-kr"]) || null;      // a name from an older installed version
 }
