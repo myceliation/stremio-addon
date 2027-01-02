@@ -36,6 +36,9 @@ for (const p of PROVIDERS) ok(findService(FULL_SETUP.providers, null, slug(p.nam
   ok(at.every(x => x.length === l.length && x.filter(m => !m.wanders).every((m, i) => m === l.filter(y => !y.wanders)[i])), "another genre moved with Amnesia");
   for (const t of ["movie", "series"]) for (const n of ["Amnesia", "Memory loss"]) ok((mgByName(n, t, "scifi") || {}).wanders, `${t} ${n} opens nothing`);
 }
+// shorter names since 0.31.1, and the long ones still open from an older install
+for (const [f, old, now] of [["mood", "Feel: warm and cold at once", "Feel: warm and cold"], ["mood", "Feel: hollow and full at once", "Feel: hollow and full"], ["craft", "Plot: incertae sedis, fits nowhere", "Plot: incertae sedis"]])
+  for (const t of ["movie", "series"]) { const m = mgByName(now, t, f); ok(m && m.name === now && m === mgByName(old, t, f), `${t} ${now}: the new or the old name doesn't open`); ok(!MICROGENRES.some(x => x.name === old), old + " is still listed"); }
 // small channels share one row, and an older install's own name for one still opens it
 const other = MG_BY_ID["other-channels-series"];
 ok(other.name === "Other channels" && mgByName("Other channels", "series", "channels") === other && mgByName("Everything else", "series", "channels") === other, "Other channels doesn't open");

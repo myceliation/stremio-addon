@@ -1148,7 +1148,7 @@ for (const [id, name, type, params] of [
 }
 // names that promised more than the row holds, and titles a list picked up by a title clash
 {
-  const RENAME = { "memory-loss": "Amnesia", "memory-loss-series": "Amnesia", "halloween-night": "Halloween", "halloween-night-series": "Halloween", "abandoned-unfinished": "Unfinished, shelved, finished later" };
+  const RENAME = { "pt-incertae": "Plot: incertae sedis", "pt-incertae-series": "Plot: incertae sedis", "feel-warm-cold": "Feel: warm and cold", "feel-warm-cold-series": "Feel: warm and cold", "feel-hollow-full": "Feel: hollow and full", "feel-hollow-full-series": "Feel: hollow and full", "memory-loss": "Amnesia", "memory-loss-series": "Amnesia", "halloween-night": "Halloween", "halloween-night-series": "Halloween", "abandoned-unfinished": "Unfinished, shelved, finished later" };
   const DROP = { "abandoned-unfinished": ["tt0291221", "tt0072389", "tt0399471", "tt0150500", "tt1468321", "tt3124454", "tt0404978", "tt4625196",
     "tt1982137", "tt0069495", "tt0071269", "tt2103264", "tt13391710", "tt0367639", "tt4320560", "tt33335215", "tt31418394"] };
   for (const [id, n] of Object.entries(RENAME)) if (MG_BY_ID[id]) MG_BY_ID[id].name = n;
@@ -1440,6 +1440,8 @@ const THIN_NAMES = new Map();
   }
 }
 /** The row a dropdown choice means: by its TV name inside the family, else its long name, else a TV name only it has. */
+// names shortened in 0.31.1: older installs still ask for the long ones
+const WAS_CALLED = {"Plot: incertae sedis, fits nowhere": "pt-incertae", "Feel: warm and cold at once": "feel-warm-cold", "Feel: hollow and full at once": "feel-hollow-full"};
 export function mgByName(name, type, fam) {
   if (!name) return null;
   const was = MOVED[`${type}|${fam}|${name}`];             // where an older install's list and name point now
@@ -1448,6 +1450,7 @@ export function mgByName(name, type, fam) {
   return (fam && pool.find(x => x.name === name && familiesOf(x).includes(fam)))
     || (fam === "channels" && THIN_NAMES.get(type + "|" + name))
     || pool.find(x => x.long === name) || pool.find(x => x.tag === name) || pool.find(x => x.name === name)
+    || (WAS_CALLED[name] && MG_BY_ID[WAS_CALLED[name] + (type === "series" ? "-series" : "")])
     || (name === "Memory loss" && MG_BY_ID[type === "series" ? "memory-loss-series" : "memory-loss"])      // called Amnesia since 0.30.0
     || MG_BY_ID[OLD_NAMES[type + "|" + name]] || (type === "series" && name === "News: Korea" && MG_BY_ID["news-kr"]) || null;      // a name from an older installed version
 }
