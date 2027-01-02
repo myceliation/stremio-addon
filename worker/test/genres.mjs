@@ -3,6 +3,7 @@ import { MICROGENRES, MG_BY_ID, FAMILIES, FAMILY_GROUPS, familiesOf, mgByName, m
 import { CURATED10 } from "../src/curated10.js";
 import { mgPartCount, mgPartPath, wander } from "../src/manifest.js";
 import { NEW_ROWS30 } from "../src/newrows30.js";
+import { TROPE_ROWS } from "../src/tropes32.js";
 import { MOVED } from "../src/moved.js";
 import { THIN_CHANNELS } from "../src/otherchannels.js";
 import { mergeSettings, FULL_SETUP } from "../src/store.js";
@@ -51,6 +52,18 @@ for (const [f, t, n] of [["bengal", "movie", "Feluda"], ["indialang", "movie", "
   const j = await (await fetch(`${O}/${T}/microgenres6/${t}/catalog/${t}/mgf.${f}/genre=${encodeURIComponent(n)}.json`)).json().catch(() => ({})); ok((j.metas || []).length > 3, `an older install's ${f} > ${n} opened empty`); }
 for (const r of [...NEW_ROWS30, MG_BY_ID["memory-loss"], MG_BY_ID["memory-loss-series"]]) { const f = familiesOf(MG_BY_ID[r.id])[0];
   const j = await (await fetch(`${O}/${T}/${mgPartPath(r.type, f)}/${r.type}/catalog/${r.type}/mgf.${f}/microgenre=${encodeURIComponent(MG_BY_ID[r.id].name)}.json`)).json().catch(() => ({})); ok((j.metas || []).length >= Math.min(20, r.items.length), `${r.type} ${r.name}: ${(j.metas || []).length} of ${r.items.length}`); }
+// genres by trope: each has its own name, sits in its dropdown, opens full from the database, and never lands on a title page by itself
+{
+  ok(TROPE_ROWS.length > 850, "trope genres are missing"); const seen = new Set();
+  for (const r of TROPE_ROWS) { const m = MG_BY_ID[r.id], n = m && m.name; ok(m && m.stored && MICROGENRES.includes(m), "missing " + r.id); if (!m) continue;
+    ok(mgByName(n, r.type, r.family) === m, `${r.id}: its name "${n}" opens another row`); ok(n.length <= 34, "long name " + n); ok(!seen.has(r.type + n), "twice: " + n); seen.add(r.type + n); }
+  ok(!matchMicrogenres("movie", { imdb: "tt0111161", kw: new Set(), genres: new Set([18]), lang: "en", year: 1994, countries: new Set(["US"]) }).some(m => m.trope), "a trope row tags titles by itself");
+  let few = 0; for (let i = 0; i < TROPE_ROWS.length; i += 24) await Promise.all(TROPE_ROWS.slice(i, i + 24).filter((r, k) => (i + k) % 3 === 0 || r.allof).map(async r => {
+    const j = await (await fetch(`${O}/${T}/${mgPartPath(r.type, r.family)}/${r.type}/catalog/${r.type}/mgf.${r.family}/microgenre=${encodeURIComponent(MG_BY_ID[r.id].name)}.json`)).json().catch(() => ({}));
+    if ((j.metas || []).length < 14) { few++; console.log("THIN", r.id, (j.metas || []).length); } }));
+  ok(!few, few + " trope rows opened thin");
+  const y = await (await fetch(`${O}/${T}/${mgPartPath("movie", "tropes")}/movie/catalog/movie/mgf.tropes/microgenre=All&year=1980s.json`)).json().catch(() => ({})); ok((y.metas || []).length > 20 && y.metas.every(m => /^198/.test(String(m.releaseInfo || "198"))), "a trope row ignores the year");
+}
 // every hand-picked and region row's first page, plus a spread of the others
 const step = Math.max(1, Math.floor(SHOWN.length / N)), pick = SHOWN.filter((r, i) => i % step === 0); let empty = 0;
 for (let i = 0; i < pick.length; i += 6) await Promise.all(pick.slice(i, i + 6).map(async r => { const m = MG_BY_ID[r.id];

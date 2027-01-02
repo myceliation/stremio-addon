@@ -297,7 +297,7 @@ ${insideCard()}
   <div class="row"><button class="btn primary" id="save" type="button">Save changes</button><button class="btn ghost" id="signout" type="button">Forget this browser</button>
     <button class="btn ghost" id="wipe" type="button" style="margin-left:auto;color:var(--danger)">Delete my Mycelium data</button></div>
 </div>
-<p class="tmdb">Film and series data from TMDB; short films and YouTube links from Wikidata. This product uses the TMDB API but is not endorsed or certified by TMDB. Not affiliated with Stremio.</p>
+<p class="tmdb">Film and series data from TMDB; short films and YouTube links from Wikidata; which title has which trope from TV Tropes. This product uses the TMDB API but is not endorsed or certified by TMDB. Not affiliated with Stremio.</p>
 </div>`;
   const script = `
 let token=${js(token)}||(()=>{try{return localStorage.getItem("mycelium_token")||""}catch{return""}})();

@@ -219,6 +219,7 @@ export const BUILDERS = {
     const m = MG_BY_ID[arg] || Object.values(MG_BY_ID).find(x => (x.tag === extra.genre || x.long === extra.genre) && x.type === type);
     if (!m) return null;
     if (m.future) return { static: futureItems(m) };                 // futures: split by today's date
+    if (m.stored) return { static: [] };                             // its titles are all in the database (sorted_rows; index.js adds them)
     if (m.items && !m.params) return { static: m.items };            // hand-picked only
     // everything TMDB has for it: keyword microgenres drop the vote floor entirely (popular first,
     // the obscure tail after); genre-only ones keep a small floor so they aren't swamped by empty entries

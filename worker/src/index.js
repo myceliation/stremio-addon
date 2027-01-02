@@ -752,9 +752,9 @@ async function catalog(env, user, type, id, extra) {
     const cu = (user.settings.custom || []).find(x => x.id === arg);
     if (cu) spec = await BUILDERS.mixer(type, { ...extra, search: cu.query }, c);
   }
-  if (!spec || (!spec.path && spec.static && !spec.static.length)) return [];
   // titles TMDB never tagged, sorted into this microgenre: after the picks of a hand-picked row, woven into TMDB's pages of the others
   const own = kind === "mgf" && arg !== "mine" ? mgByName(extra.microgenre, type, arg) : kind === "mg" ? MG_BY_ID[arg] : null;
+  if (!spec || (!spec.path && spec.static && !spec.static.length && !(own && own.stored))) return [];
   if (own && !own.future && (spec.path || spec.static)) {
     const have = new Set((spec.static || []).map(x => x.id)), more = [...(own.more || []), ...await S.sortedItems(env, own.id)].filter(x => !have.has(x.id) && have.add(x.id));
     if (more.length) spec = spec.path ? { ...spec, more } : { ...spec, static: [...spec.static, ...more] };

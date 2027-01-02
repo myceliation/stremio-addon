@@ -26,6 +26,7 @@ import { CHANNELS28 } from "./channels28.js";
 import { THIN_CHANNELS, OTHER_TITLES } from "./otherchannels.js";
 import { NEW_ROWS28 } from "./newrows28.js";
 import { NEW_ROWS30, MORE30 } from "./newrows30.js";
+import { TROPE_ROWS } from "./tropes32.js";
 import { FANEDIT_ROWS } from "./fanedits.js";
 import { CURATED6, ADD_ITEMS6, FUTURES_MORE2 } from "./curated6.js";
 import { CURATED7, ADD_ITEMS7 } from "./curated7.js";
@@ -899,6 +900,8 @@ export const FAMILIES = [
   // the basics and the canon, with the worst next to the eras
   ["normal", "Normal genres"], ["collections", "Collections & canons"], ["awards", "Festivals & awards"], ["favourites", "Famous people's picks"],
   ["studios", "Studios"], ["authors", "Authors A–L"], ["authors2", "Authors M–Z"], ["adapted", "Adaptations & myths"], ["eras", "Eras, decades & firsts"], ["razzies", "Razzies & the worst"],
+  // by trope: the ones with no better home (love tropes are in Love, funny ones in Comedy, and so on)
+  ["tropes", "Tropes"],
   // genres and moods
   ["horror", "Horror"], ["scifi", "Sci-fi, futures & fantasy"], ["crime", "Crime & thrillers"],
   ["comedy", "Comedy & satire"], ["romance", "Love & relationships"], ["mood", "Moods, endings & form"], ["vibes", "Vibes & types"],
@@ -920,6 +923,7 @@ export const FAMILY_GROUPS = [
   ["Genres & moods", ["horror", "scifi", "apocalypse", "crime", "comedy", "romance", "mood", "vibes", "cult", "extreme"]],
   ["Where it's from & what it is", ["world", "pubtv", "india", "china", "prejudice", "places", "animation", "anime", "docs", "shorts"]],
   ["Subjects & everything else", ["nature", "arts", "craft", "taught", "sports", "growing", "bodies", "holidays", "life"]],
+  ["Tropes", ["tropes"]],
   ["War, history & westerns", ["war"]],
 ];
 // a row's TMDB genre counts for its family when every title must have it ("27" or "27,53"); in an either-or list
@@ -1043,7 +1047,7 @@ function authorRows() {
 export const FEEDS = { infochammel: { name: "InfoChammel", channel: "UCqxwJUhoXxqqqBepxcL1vUg", about: "Davy Force's satirical TV channel: teletext, infomercials and live shows that parody 500 channels of nothing. On YouTube since 2012. These are its newest videos, and they play here." } };
 const FEED_ROW = { id: "ch-infochammel", name: "InfoChammel", type: "series", family: "channels", feed: "infochammel", items: [] };
 const REPLACED = { "doc-kidscience": "doc-edu-kids", "oldsploitation-series": "tv-grow-old", ...Object.fromEntries(["ile", "sei", "ese", "lii", "eie", "lsi", "sle", "iei", "see", "ili", "lie", "esi", "lse", "eii", "iee", "sli"].map(t => [`vb-soc-${t}`, `ty-${t}`])) };
-for (const r of [...NEW_ROWS, ...NEW_ROWS3, ...NEW_ROWS14, ...NEW_ROWS15, ...SUCC_ROWS, ...ANTE_ROWS, ...NEW_ROWS18, ...NEW_ROWS19, ...NEW_ROWS25, ...NEW_ROWS26, ...NEW_ROWS27, ...NEW_ROWS28, ...NEW_ROWS30, ...CHANNELS18, ...CHANNELS28, ...FANEDIT_ROWS, FEED_ROW, ...CURATED, ...CURATED2, ...CURATED3, ...CURATED4, ...CURATED5, ...CURATED6, ...CURATED7, ...CURATED8, ...CURATED9, ...CURATED10, ...authorRows()].filter(r => r.id !== "ar-youtubers-made" && !REPLACED[r.id])) {   // films made by YouTubers come as hits and misses
+for (const r of [...NEW_ROWS, ...NEW_ROWS3, ...NEW_ROWS14, ...NEW_ROWS15, ...SUCC_ROWS, ...ANTE_ROWS, ...NEW_ROWS18, ...NEW_ROWS19, ...NEW_ROWS25, ...NEW_ROWS26, ...NEW_ROWS27, ...NEW_ROWS28, ...NEW_ROWS30, ...TROPE_ROWS, ...CHANNELS18, ...CHANNELS28, ...FANEDIT_ROWS, FEED_ROW, ...CURATED, ...CURATED2, ...CURATED3, ...CURATED4, ...CURATED5, ...CURATED6, ...CURATED7, ...CURATED8, ...CURATED9, ...CURATED10, ...authorRows()].filter(r => r.id !== "ar-youtubers-made" && !REPLACED[r.id])) {   // films made by YouTubers come as hits and misses
   if (MG_BY_ID[r.id]) continue;
   const m = { ...r, ...(r.items ? { items: r.items.map(x => ({ ...x })) } : {}) };
   if (m.hidden) { m.long = m.tag = m.name; MG_BY_ID[m.id] = m; continue; }      // repeats another row: only older installs still open it
@@ -1290,7 +1294,7 @@ export const MG_COUNT = () => ({ all: MICROGENRES.filter(m => !m.allof).length, 
 // ── short names: every dropdown entry fits in 44 characters ─────────────────
 // (families are worked out from the long names first, so shortening never moves a row)
 export const NAME_MAX = 44;
-const FAM_SHORT = { normal: "Normal genres", collections: "Collections", awards: "Awards", favourites: "Favourites", eras: "Eras",
+const FAM_SHORT = { normal: "Normal genres", tropes: "Tropes", collections: "Collections", awards: "Awards", favourites: "Favourites", eras: "Eras",
   world: "World cinema", china: "China, HK & Taiwan", india: "India & South Asia", prejudice: "Racism & prejudice", war: "War & history",
   places: "Places", animation: "Animation", anime: "Anime", docs: "Documentaries", studios: "Studios", channels: "Channels",
   horror: "Horror", scifi: "Sci-fi & fantasy", futures: "Futures", crime: "Crime & thrillers", comedy: "Comedy", romance: "Love",

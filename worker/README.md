@@ -61,7 +61,7 @@ Mycelium is everything the offline Stremio suite did, now as a hosted Stremio ad
   install time and lists add-ons in install order. A button on the settings page refreshes
   Mycelium and Watch History in your account and can move them to the top, on every device.
 - **Discovery rows:** Popular this week, Only in cinemas,
-  New on digital, Hidden gems, about 5,400 microgenres (60 of them drawn from the author's own 17,000-title library: claymation, video nasties, canuxploitation, jidaigeki, tokusatsu, pre-Code, psychotronic…), your own described genres, a genre mixer in
+  New on digital, Hidden gems, about 6,900 microgenres (60 of them drawn from the author's own 17,000-title library: claymation, video nasties, canuxploitation, jidaigeki, tokusatsu, pre-Code, psychotronic…), your own described genres, a genre mixer in
   search, and Films by director / with actor.
 - **Optional Stremio connection:** a Watch history row, auto-merging finished titles into
   Watched, and copying any list into Stremio's own Library (Watched ones arrive marked
@@ -69,6 +69,10 @@ Mycelium is everything the offline Stremio suite did, now as a hosted Stremio ad
 
 No torrents and no streams, so it's safe to host publicly and to list in Stremio's
 Community catalog.
+
+**Tropes.** About 460 genres go by trope: enemies to lovers, evil twins, car chases, the bad guys win. Those that fit a
+genre are in its dropdown (love tropes in Love & relationships, and so on); the rest are in Tropes. Which title has
+which trope comes from TV Tropes, from a copy made in 2023, so newer titles are missing.
 
 **Mixing genres.** Search for two or more genres ("folk horror comedy", "vampires 1980s") to see the titles
 that are in all of them, or open 🎲 Surprise me in Discover for two microgenres picked at random. The mixer's lists
