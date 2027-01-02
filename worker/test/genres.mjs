@@ -4,7 +4,8 @@ import { CURATED10 } from "../src/curated10.js";
 import { mgPartCount, mgPartPath } from "../src/manifest.js";
 import { MOVED } from "../src/moved.js";
 import { THIN_CHANNELS } from "../src/otherchannels.js";
-import { mergeSettings } from "../src/store.js";
+import { mergeSettings, FULL_SETUP } from "../src/store.js";
+import { findService, PROVIDERS, slug } from "../src/providers.js";
 const O = process.argv[2] || "http://127.0.0.1:8788", N = +(process.argv[3] || 90); let bad = 0;
 const ok = (c, m) => { if (!c) { bad++; console.log("FAIL", m); } };
 const grouped = FAMILY_GROUPS.flatMap(x => x[1]);
@@ -23,6 +24,9 @@ ok(say("The Most Extreme", "Counts down ten animals.", ["Animal Planet"]).includ
 ok(!say("The Serial Beast", "The hunt for a serial killer.", ["Netflix"]).includes("animals-docs-series"), "a crime show is filed under animals");
 ok(!say("Animal Kingdom", "A crime family of wolves.", ["TNT"], [18]).includes("animals-docs-series"), "a drama is filed under animal docs");
 ok(!MICROGENRES.some(m => /^(Starring|Directed by) (?!women)/.test(m.name)), "one person's films are in a dropdown again");
+// services by the names older menus used
+for (const n of [...PROVIDERS.map(p => p.name), "Criterion"]) ok(findService(FULL_SETUP.providers, n), `older menus' ${n} opens nothing on the full list`);
+for (const p of PROVIDERS) ok(findService(FULL_SETUP.providers, null, slug(p.name)), `an older Home row for ${p.name} opens nothing`);
 // small channels share one row, and an older install's own name for one still opens it
 const other = MG_BY_ID["other-channels-series"];
 ok(other.name === "Other channels" && mgByName("Other channels", "series", "channels") === other && mgByName("Everything else", "series", "channels") === other, "Other channels doesn't open");

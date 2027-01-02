@@ -65,12 +65,13 @@ export function normalizeProviders(list) {
   if (!DONE.has(list)) DONE.set(list, normalized(list));
   return DONE.get(list).slice();
 }
+const RENAMED = { max: "hbomax", primevideo: "amazonprimevideo", "appletv+": "appletv", kanopyfreewithlibrarycard: "kanopy", hooplafreewithlibrarycard: "hoopla", tubifree: "tubitv", plutotvfree: "plutotv", plexfree: "plex", plexchannel: "plex" };      // a service that changed its name: what older menus call it, and what it is now
 /** A service by the name in a menu, or by its key, also as older menus wrote it: "Starz (Amazon)", "starz-amazon-channel". */
 export function findService(list, name, key) {
   const all = normalizeProviders(list), want = String(name || "").trim();
-  if (key) { const k = canonicalService(key.replace(/-/g, " ")).replace(/\+/g, ""); return all.find(x => x.key === key) || all.find(x => canonicalService(x.name).replace(/\+/g, "") === k) || null; }
+  if (key) { const k = canonicalService(key.replace(/-/g, " ")).replace(/\+/g, ""); return all.find(x => x.key === key) || all.find(x => canonicalService(x.name).replace(/\+/g, "") === k) || (RENAMED[k] && all.find(x => canonicalService(x.name) === RENAMED[k])) || null; }
   const c = want && canonicalService(want.replace(/\s+\((Amazon|Apple TV|Roku|Pluto TV|Samsung TV Plus)\)$/i, ""));
-  return want ? all.find(x => x.name.trim() === want || showName(x.name).trim() === want) || all.find(x => canonicalService(x.name) === c) || null : null;
+  return want ? all.find(x => x.name.trim() === want || showName(x.name).trim() === want) || all.find(x => canonicalService(x.name) === c) || (RENAMED[c] && all.find(x => canonicalService(x.name) === RENAMED[c])) || null : null;
 }
 function normalized(list) {
   const out = new Map();
