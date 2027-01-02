@@ -2,13 +2,13 @@ import { STAR_CHOICES, STAR_SORTS } from "./diary.js";
 import { genreNames } from "./catalogs.js";
 import { normalizeProviders, showName, canonicalService } from "./providers.js";
 import { NO_FILMS, NO_SERIES } from "./svckinds.js";
-import { MICROGENRES, MG_BY_ID, FAMILIES, FAMILY_GROUPS, familyOf, familiesOf, MG_COUNT } from "./microgenres.js";
+import { MICROGENRES, MG_BY_ID, FAMILIES, FAMILY_GROUPS, familyOf, familiesOf, nameIn, MG_COUNT } from "./microgenres.js";
 import { LANGUAGES, LIST_SORTS, LIST_SHOW, TASTE_BASIS } from "./store.js";
 import { COUNTRY_NAMES, TMDB_SORTS, WIDE_COUNTRIES } from "./catalogs.js";
 import { warsFor, warDecade, MADE_IN, SIDE_ALL, SIDE_OTHER, KINDS } from "./sides.js";
 
 export const ADDON_ID = "community.myceliation.mycelium";
-export const VERSION = "0.31.1";
+export const VERSION = "0.32.0";
 
 const skip = { name: "skip" };
 export const SURPRISE_ANY = "Any two genres";
@@ -231,7 +231,7 @@ export const sideShown = m => !!m.side && warsFor(m.type).some(w => w.id === m.s
 const edge = m => m.allof ? 0 : m.catchall || m.name === "Everything else" ? 3 : m.bottom ? 2 : 1;
 const AZ = new Intl.Collator("en", { numeric: true, sensitivity: "base" });      // much faster than localeCompare
 export const byDropdown = (a, b, fam) => edge(a) - edge(b) || (fam === "places" ? (a.placeGroup || 0) - (b.placeGroup || 0) : 0)
-  || AZ.compare(a.sortKey || a.name, b.sortKey || b.name);
+  || AZ.compare(a.sortKey || nameIn(a, fam), b.sortKey || nameIn(b, fam));
 // The families are split over two add-ons per type (Stremio refuses an add-on whose description gets too big):
 // part 1 takes families in order until it holds about half of the total.
 // The dropdowns are the same for everyone, so they are sorted once and kept (until the year changes).
@@ -249,7 +249,7 @@ const famCats = t => { const k = today(); if (FAM_CATS.day !== k) { FAM_CATS.day
 const sortFamCats = t => FAMILIES.map(([fam, label]) => {
   // "All: …" first, the family's "Everything else" last
   const names = wander(MICROGENRES.filter(m => m.type === t && !sideShown(m) && familiesOf(m).includes(fam))
-    .sort((a, b) => byDropdown(a, b, fam))).map(m => m.name);
+    .sort((a, b) => byDropdown(a, b, fam))).map(m => nameIn(m, fam));
   return names.length ? { fam, cat: { type: t, id: `mgf.${fam}`, name: `${fam === "channels" ? "📺" : "🍄"} ${label}`, extra: [{ name: "microgenre", isRequired: true, options: names }, skip,
     { name: "genre", options: genreNames(t) }, { name: "year", options: years(t) },
     ...(["prejudice", "war", "world", "china", "eras", "awards", "docs", "nature"].includes(fam) ? [{ name: "country", options: Object.keys(WIDE_COUNTRIES) }] : []), { name: "sort_by", options: SHORT_SORTS }] } } : null;

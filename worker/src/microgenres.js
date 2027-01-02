@@ -1200,7 +1200,31 @@ for (const [id, name, type, params] of [
     ["vb-analog", "analog-horror"]];
   const idsOf = new Map();                       // every id that points at a row
   for (const id of Object.keys(MG_BY_ID)) { const l = idsOf.get(MG_BY_ID[id]); if (l) l.push(id); else idsOf.set(MG_BY_ID[id], [id]); }
-  for (const [drop, keep] of SAME) {
+  // 0.32.0: more of the same. Here the row that stays also takes the other one's titles and query when it has none, and the lower vote floor
+  const SAME32 = [["normal-anime", "anime-films"], ["normal-tv-anime", "tv-anime"], ["normal-spy-films", "spies-all"], ["normal-dance", "dance"], ["ps-lasvegas", "las-vegas"], ["ps-lasvegas-series", "las-vegas-series"],
+    ["normal-film-noir", "classic-noir"], ["normal-short-films", "sh-all"], ["normal-time-travel", "time-travel"], ["normal-tv-teen-series", "tv-grow-teen"], ["normal-music", "ar-music-all"], ["normal-tv-talk-shows", "cm-hosts-series"],
+    ["pl-trailer-parks", "ht-trailer"], ["pl-motels", "ht-motel"], ["pl-motels-series", "ht-motel-series"], ["tv-ex-killers", "serial-killers-series"], ["pl-shanghai", "zr-shanghai"], ["pl-beijing", "zr-beijing"],
+    ["hol-halloween", "halloween-night"], ["hol-halloween-series", "halloween-night-series"], ["hol-winter", "snowbound"], ["cj-freeform-since-2016", "ch-freeform--abc-family"], ["st-gorky-film-studio", "st-gorky"], ["st-shaw-brothers", "hk-shaw"],
+    ["ch-ch-cctv-1-and-cctv-8-dramas-series", "ch-cctv"], ["ch-in-colors-tv-series", "ch-colors"], ["ch-dd-national-doordarshan", "in-doordarshan"], ["pt-india", "in-doordarshan"],
+    ["dw-cn", "cn-docs"], ["dw-cn-series", "cn-docs-series"], ["dw-in", "in-docs"], ["dw-in-series", "in-docuseries"], ["dw-bd", "bd-documentaries"], ["dw-lk", "il-lk-documentaries"], ["dw-np", "il-np-documentaries"],
+    ["dw-pk", "il-pk-documentaries"], ["dw-af", "il-af-documentaries"], ["dw-hk", "hk-hk-documentaries"], ["dw-tw", "hk-tw-documentaries"]];
+  // where the merged row sits in two lists that word things differently, each list keeps its own wording
+  const AS = { "ht-trailer": { places: "Trailer parks" }, "ht-motel": { places: "Motels" }, "ht-motel-series": { places: "Motels" }, "zr-shanghai": { places: "Shanghai" }, "zr-beijing": { places: "Beijing" }, "hk-shaw": { studios: "Shaw Brothers" },
+    "ar-music-all": { normal: "Music" }, "cm-hosts-series": { normal: "Talk shows", life: "Talk shows" }, "ch-cctv": { china: "On CCTV" }, "ch-colors": { india: "On Colors TV" }, "in-doordarshan": { channels: "DD National (Doordarshan)", pubtv: "India: Doordarshan" },
+    "anime-films": { normal: "Anime" }, "tv-anime": { normal: "Anime" }, "cn-docs": { docs: "From China" }, "cn-docs-series": { docs: "From China" }, "in-docs": { docs: "From India" }, "in-docuseries": { docs: "From India" }, "bd-documentaries": { docs: "From Bangladesh" }, "il-lk-documentaries": { docs: "From Sri Lanka" },
+    "il-np-documentaries": { docs: "From Nepal" }, "il-pk-documentaries": { docs: "From Pakistan" }, "il-af-documentaries": { docs: "From Afghanistan" }, "hk-hk-documentaries": { docs: "From Hong Kong" }, "hk-tw-documentaries": { docs: "From Taiwan" } };
+  for (const [drop, keep] of SAME32) {
+    const d = MG_BY_ID[drop], k = MG_BY_ID[keep]; if (!d || !k || d === k) continue;
+    if (d.items && !k.items) k.items = d.items.slice();
+    if (d.params && Object.keys(d.params).length && !(k.params && Object.keys(k.params).length)) k.params = { ...d.params };
+    if (k.params && d.params && k.params["vote_count.gte"] > (d.params["vote_count.gte"] || 0)) { k.params = { ...k.params }; if (d.params["vote_count.gte"]) k.params["vote_count.gte"] = d.params["vote_count.gte"]; else delete k.params["vote_count.gte"]; }
+    const a = String((k.params || {}).with_networks || ""), b = String((d.params || {}).with_networks || ""); if (b) k.params = { ...k.params, with_networks: [...new Set([...a.split("|"), ...b.split("|")].filter(Boolean))].join("|") };
+  }
+  if (MG_BY_ID["classic-noir"]) { const p = { ...MG_BY_ID["classic-noir"].params, with_keywords: "9807|379729" }; delete p["primary_release_date.lte"]; MG_BY_ID["classic-noir"].params = p; }
+  if (MG_BY_ID.snowbound) { const p = { ...MG_BY_ID.snowbound.params, with_keywords: "1442|226563" }; delete p.without_genres; MG_BY_ID.snowbound.params = p; }
+  for (const id of ["las-vegas", "las-vegas-series"]) if (MG_BY_ID[id]) { MG_BY_ID[id].params = { ...MG_BY_ID[id].params }; delete MG_BY_ID[id].params.without_genres; delete MG_BY_ID[id].params["vote_count.gte"]; }      // a place is a place, cartoons and little-known films too
+  for (const [id, as] of Object.entries(AS)) if (MG_BY_ID[id]) MG_BY_ID[id].as = as;
+  for (const [drop, keep] of [...SAME, ...SAME32]) {
     const d = MG_BY_ID[drop], k = MG_BY_ID[keep];
     if (!d || !k || d === k || d.type !== k.type) continue;
     const fs = familiesOf(k), extra = familiesOf(d);
@@ -1217,7 +1241,8 @@ for (const [id, name, type, params] of [
   const NAME = { dystopias: "Dystopias", "dystopias-series": "Dystopias", heists: "Heists", vampires: "Vampires", "vampires-series": "Vampires", "serial-killers": "Serial killers", "serial-killers-series": "Serial killers", prison: "Prison",
     revenge: "Revenge", dolls: "Killer dolls, toys and puppets", "based-on-play": "Based on plays", "based-on-play-series": "Based on plays", "normal-based-on-a-book": "Based on novels", "normal-tv-based-on-a-book": "Based on novels",
     college: "College and university", "college-series": "College and university", "faux-docs": "Faux and hoax documentaries", "time-travel-series": "Time travel", "tv-spy": "Spies", "tv-legal": "Lawyers and courtrooms", "tv-zombies": "Zombies",
-    "tv-supernatural": "Supernatural", "hollywood-on-hollywood-series": "Hollywood and TV on themselves", "normal-christmas-films": "Christmas: all of it", "holiday-horror": "Holiday horror", "ad-webtoon-series": "Based on webtoons & web novels", "bible-films": "The Bible", "snowbound-series": "Snowbound and wintry" };
+    "tv-supernatural": "Supernatural", "hollywood-on-hollywood-series": "Hollywood and TV on themselves", "normal-christmas-films": "Christmas: all of it", "holiday-horror": "Holiday horror", "ad-webtoon-series": "Based on webtoons & web novels", "bible-films": "The Bible", "snowbound-series": "Snowbound and wintry",
+    snowbound: "Snowbound and wintry", "spies-all": "Spies", "las-vegas": "Las Vegas", "las-vegas-series": "Las Vegas", "classic-noir": "Film noir", "time-travel": "Time travel", "tv-grow-teen": "Teen series" };
   for (const [id, n] of Object.entries(NAME)) { const m = MG_BY_ID[id]; if (m) { m.name = m.short = n; delete LONGER[id]; delete LONGER[id.replace(/-series$/, "")]; } }
   const HOME = { holidays: ["normal-christmas-films"], adapted: ["normal-based-on-a-book", "normal-tv-based-on-a-book"] };
   for (const [fam, ids] of Object.entries(HOME)) for (const id of ids) { const m = MG_BY_ID[id]; if (m) { m.also = [...new Set([...familiesOf(m), ...(m.also || [])])].filter(f => f !== fam); m.family = fam; } }
@@ -1226,7 +1251,8 @@ for (const [id, name, type, params] of [
   for (const [fam, ids] of Object.entries(ALSO)) for (const id of ids) { const m = MG_BY_ID[id]; if (m) { const fs = familiesOf(m); m.family = fs[0]; m.also = [...new Set([...fs.slice(1), ...(m.also || []), fam])]; } }
   // rows whose query was a keyword's name instead of its number, which TMDB answers with nothing
   const KW = { "ex-tv-violent": "10292|262404|14707", "ex-tv-shock": "367398", "cult-tv-latenight": "156203|3307|214655", "cult-tv-camp": "11663", "rom-kdrama": "9840|9673", "rom-period": "15060|195013", "rom-romcom": "389245|13043",
-    "rom-dating": "13043|215119", "rom-queer": "158718|265777|9833", "nat-ocean": "270|240494|658", "nat-hosts": "9902|223378|2735", "nat-plants": "258138|166471|220339", "nat-earth": "192938|3694|3347", "nat-survival": "10349|3593|1963", "in-anthology": "9706" };
+    "rom-dating": "13043|215119", "rom-queer": "158718|265777|9833", "nat-ocean": "270|240494|658", "nat-hosts": "9902|223378|2735", "nat-plants": "258138|166471|220339", "nat-earth": "192938|3694|3347", "nat-survival": "10349|3593|1963", "in-anthology": "9706",
+    "odd-found": "7507", "odd-silent-now": "154802" };      // these two were filled with found-footage horror and black-and-white talkies
   for (const [id, k] of Object.entries(KW)) { const m = MG_BY_ID[id]; if (m && m.params) m.params = { ...m.params, with_keywords: k }; }
   // rows that ran on into all of Anime or all of Animation after their hand-picked titles
   const Q = { "an-music-films": { with_genres: "16,10402", with_original_language: "ja" }, "an-music": { with_genres: "16", with_keywords: "287664|251523", with_original_language: "ja" }, "an-iyashikei": { with_genres: "16", with_keywords: "291483" },
@@ -1439,6 +1465,8 @@ const THIN_NAMES = new Map();
     if (t === "series") { o.params = { ...o.params, with_networks: [...nets].join("|") }; THIN_NAMES.set("series|" + o.name, o); o.name = o.tag = o.long = "Other channels"; }
   }
 }
+/** What a row is called in one family's list. */
+export const nameIn = (m, fam) => (m.as && m.as[fam]) || m.name;
 /** The row a dropdown choice means: by its TV name inside the family, else its long name, else a TV name only it has. */
 // names shortened in 0.31.1: older installs still ask for the long ones
 const WAS_CALLED = {"Plot: incertae sedis, fits nowhere": "pt-incertae", "Feel: warm and cold at once": "feel-warm-cold", "Feel: hollow and full at once": "feel-hollow-full"};
@@ -1447,7 +1475,7 @@ export function mgByName(name, type, fam) {
   const was = MOVED[`${type}|${fam}|${name}`];             // where an older install's list and name point now
   if (was && MG_BY_ID[was]) return MG_BY_ID[was];
   const pool = MICROGENRES.filter(x => !type || x.type === type);
-  return (fam && pool.find(x => x.name === name && familiesOf(x).includes(fam)))
+  return (fam && pool.find(x => nameIn(x, fam) === name && familiesOf(x).includes(fam)))
     || (fam === "channels" && THIN_NAMES.get(type + "|" + name))
     || pool.find(x => x.long === name) || pool.find(x => x.tag === name) || pool.find(x => x.name === name)
     || (WAS_CALLED[name] && MG_BY_ID[WAS_CALLED[name] + (type === "series" ? "-series" : "")])

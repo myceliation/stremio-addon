@@ -36,6 +36,11 @@ for (const p of PROVIDERS) ok(findService(FULL_SETUP.providers, null, slug(p.nam
   ok(at.every(x => x.length === l.length && x.filter(m => !m.wanders).every((m, i) => m === l.filter(y => !y.wanders)[i])), "another genre moved with Amnesia");
   for (const t of ["movie", "series"]) for (const n of ["Amnesia", "Memory loss"]) ok((mgByName(n, t, "scifi") || {}).wanders, `${t} ${n} opens nothing`);
 }
+// 0.32.0: genres that were the same thing twice are one row now, under each list's own wording, and the old ids and names open it
+for (const [drop, keep] of [["normal-anime", "anime-films"], ["normal-spy-films", "spies-all"], ["ps-lasvegas", "las-vegas"], ["normal-film-noir", "classic-noir"], ["pl-motels", "ht-motel"], ["dw-in", "in-docs"], ["hol-halloween", "halloween-night"], ["pt-india", "in-doordarshan"], ["st-shaw-brothers", "hk-shaw"]]) {
+  ok(MG_BY_ID[drop] && MG_BY_ID[drop] === MG_BY_ID[keep], `${drop} doesn't open ${keep}`); ok(MICROGENRES.filter(x => x.id === drop).length === 0, drop + " is still a row of its own"); }
+for (const [t, f, n, id] of [["movie", "docs", "From India", "in-docs"], ["movie", "india", "Indian documentaries", "in-docs"], ["movie", "places", "Motels", "ht-motel"], ["movie", "normal", "Anime", "anime-films"], ["movie", "normal", "Spy films", "spies-all"], ["movie", "holidays", "Halloween: all of it", "halloween-night"]])
+  ok(mgByName(n, t, f) === MG_BY_ID[id], `${t} ${f} ${n} doesn't open ${id}`);
 // shorter names since 0.31.1, and the long ones still open from an older install
 for (const [f, old, now] of [["mood", "Feel: warm and cold at once", "Feel: warm and cold"], ["mood", "Feel: hollow and full at once", "Feel: hollow and full"], ["craft", "Plot: incertae sedis, fits nowhere", "Plot: incertae sedis"]])
   for (const t of ["movie", "series"]) { const m = mgByName(now, t, f); ok(m && m.name === now && m === mgByName(old, t, f), `${t} ${now}: the new or the old name doesn't open`); ok(!MICROGENRES.some(x => x.name === old), old + " is still listed"); }
