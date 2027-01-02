@@ -23,6 +23,7 @@ import { NEW_ROWS27 } from "./newrows27.js";
 import { NEW_ROWS19 } from "./rows19.js";
 import { CHANNELS18 } from "./channels18.js";
 import { CHANNELS28 } from "./channels28.js";
+import { THIN_CHANNELS, OTHER_TITLES } from "./otherchannels.js";
 import { NEW_ROWS28 } from "./newrows28.js";
 import { FANEDIT_ROWS } from "./fanedits.js";
 import { CURATED6, ADD_ITEMS6, FUTURES_MORE2 } from "./curated6.js";
@@ -1416,6 +1417,22 @@ export const TV_MAX = 34;   // aim for 25; a few say what they are in up to 34
   for (const m of MICROGENRES) if (familiesOf(m).includes("places") && !m.allof && !m.catchall)
     m.placeGroup = CITY.test(m.name) ? 3 : REGION.test(m.name) ? 2 : COUNTRY.test(m.name) ? 1 : 0;
 }
+// Channels with under 20 titles share "Other channels" (0.28.1). Their own rows leave the lists, and an install or Home row that still has one opens it as before.
+const THIN_NAMES = new Map();
+{
+  const thin = new Set(THIN_CHANNELS);
+  for (const t of ["movie", "series"]) {
+    const o = MG_BY_ID[t === "series" ? "other-channels-series" : "other-channels"], nets = new Set(String(o.params.with_networks || "").split("|").filter(Boolean));
+    for (let i = MICROGENRES.length - 1; i >= 0; i--) {
+      const m = MICROGENRES[i]; if (m.type !== t || !thin.has(m.id)) continue;
+      for (const n of String((m.params || {}).with_networks || "").split("|").filter(Boolean)) nets.add(n);
+      for (const n of [m.name, m.long]) THIN_NAMES.set(t + "|" + n, m);
+      m.hidden = true; MICROGENRES.splice(i, 1);
+    }
+    o.more = OTHER_TITLES[t].map(([id, name, year]) => ({ id, name, year }));
+    if (t === "series") { o.params = { ...o.params, with_networks: [...nets].join("|") }; THIN_NAMES.set("series|" + o.name, o); o.name = o.tag = o.long = "Other channels"; }
+  }
+}
 /** The row a dropdown choice means: by its TV name inside the family, else its long name, else a TV name only it has. */
 export function mgByName(name, type, fam) {
   if (!name) return null;
@@ -1423,6 +1440,7 @@ export function mgByName(name, type, fam) {
   if (was && MG_BY_ID[was]) return MG_BY_ID[was];
   const pool = MICROGENRES.filter(x => !type || x.type === type);
   return (fam && pool.find(x => x.name === name && familiesOf(x).includes(fam)))
+    || (fam === "channels" && THIN_NAMES.get(type + "|" + name))
     || pool.find(x => x.long === name) || pool.find(x => x.tag === name) || pool.find(x => x.name === name)
     || MG_BY_ID[OLD_NAMES[type + "|" + name]] || (type === "series" && name === "News: Korea" && MG_BY_ID["news-kr"]) || null;      // a name from an older installed version
 }

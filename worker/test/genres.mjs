@@ -3,6 +3,7 @@ import { MICROGENRES, MG_BY_ID, FAMILIES, FAMILY_GROUPS, familiesOf, mgByName, m
 import { CURATED10 } from "../src/curated10.js";
 import { mgPartCount, mgPartPath } from "../src/manifest.js";
 import { MOVED } from "../src/moved.js";
+import { THIN_CHANNELS } from "../src/otherchannels.js";
 import { mergeSettings } from "../src/store.js";
 const O = process.argv[2] || "http://127.0.0.1:8788", N = +(process.argv[3] || 90); let bad = 0;
 const ok = (c, m) => { if (!c) { bad++; console.log("FAIL", m); } };
@@ -22,6 +23,10 @@ ok(say("The Most Extreme", "Counts down ten animals.", ["Animal Planet"]).includ
 ok(!say("The Serial Beast", "The hunt for a serial killer.", ["Netflix"]).includes("animals-docs-series"), "a crime show is filed under animals");
 ok(!say("Animal Kingdom", "A crime family of wolves.", ["TNT"], [18]).includes("animals-docs-series"), "a drama is filed under animal docs");
 ok(!MICROGENRES.some(m => /^(Starring|Directed by) (?!women)/.test(m.name)), "one person's films are in a dropdown again");
+// small channels share one row, and an older install's own name for one still opens it
+const other = MG_BY_ID["other-channels-series"];
+ok(other.name === "Other channels" && mgByName("Other channels", "series", "channels") === other && mgByName("Everything else", "series", "channels") === other, "Other channels doesn't open");
+ok(THIN_CHANNELS.every(id => MG_BY_ID[id] && !MICROGENRES.includes(MG_BY_ID[id]) && mgByName(MG_BY_ID[id].name, MG_BY_ID[id].type, "channels") === MG_BY_ID[id]), "a small channel is still listed, or its old name is lost");
 const T = (await (await fetch(O + "/api/new", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).json()).token;
 const kb = {};
 for (const t of ["movie", "series"]) for (let i = 1; i <= mgPartCount(t); i++) { const s = await (await fetch(`${O}/${T}/microgenres${i > 1 ? i : ""}/${t}/manifest.json`)).text(); kb[t + i] = s.length; ok(s.length < 17500, `add-on ${t} ${i} is ${s.length} bytes`); ok((JSON.parse(s).catalogs || []).length > 0, `add-on ${t} ${i} did not open: ${s.slice(0, 60)}`); }
