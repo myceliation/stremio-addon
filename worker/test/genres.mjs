@@ -83,6 +83,7 @@ for (const r of [...NEW_ROWS30, MG_BY_ID["memory-loss"], MG_BY_ID["memory-loss-s
   const all = []; for (let p = 0, l; p < 12 && (l = await open("ch-adult-swim", "channels", all.length)).length; p++) all.push(...l.map(x => x.id));
   for (const [i, n] of [["tt0182576", "Family Guy"], ["tt0213338", "Cowboy Bebop"], ["tt0149460", "Futurama"], ["tt2861424", "Rick and Morty"]]) ok(all.includes(i), "Adult Swim is missing " + n);
   const as = (await open("cf-adult-swim", "channels")).map(x => x.id), cn = (await open("cf-cartoon-network", "channels")).map(x => x.id); ok(as.length > 50 && cn.length > 50 && as.filter(x => cn.includes(x)).length < 15, "Adult Swim's and Cartoon Network's films are mixed");
+  const tvb = (await open("ch-tvb", "channels")).map(x => x.name); ok(tvb.length > 50 && !tvb.slice(0, 50).some(n => /GoBots|Captain Power|My Little Pony/.test(n)), "TVB opens on bought-in cartoons, not its own series");
   const fl = FAMILIES.map(x => x[0]); ok(fl.indexOf("tropes") === fl.indexOf("craft") + 1, "Tropes is not right below Filmmaking craft");
   ok((mgByName("TV movies: Nickelodeon, Cartoon N.", "movie", "channels") || {}).id === "tvm-nick", "an old channel name no longer opens");
 }

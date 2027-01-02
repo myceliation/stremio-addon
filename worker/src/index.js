@@ -1,3 +1,4 @@
+import { CH_HOME } from "./chhome.js";
 import { json, html, CORS, parseExtra, cacheGet, cachePut, ALS, countingDB, used, spend, room } from "./util.js";
 import { buildManifest, historyManifest, publicManifest, subsManifest, subsOn, SUBS_ID, SURPRISE_ANY, ADDON_ID, HISTORY_ID, servicePacks, packManifest, VERSION, allServicesManifest, svcPartCount, microgenresManifest, sidesManifest, mgPartPath, mgPartCount, libraryManifest, libPartCount, LIB_ALL, fromPhones, sideShown } from "./manifest.js";
 import { sidesSpec, warMore, SIDE_ALL } from "./sides.js";
@@ -721,7 +722,7 @@ async function catalog(env, user, type, id, extra) {
     // a studio's or channel's whole catalogue, from Wikipedia's lists and Wikidata, before TMDB's own credits
     const catKeys = m ? [m.id, ...(m.aliases || [])].map(x => x + "|" + type).filter(k => CAT_ROWS.has(k)) : [];
     if (m && spec && catKeys.length) {
-      const cat = (await Promise.all(catKeys.map(k => S.catalogueItems(env, k)))).flat();
+      const cat = homeFirst(m.id, (await Promise.all(catKeys.map(k => S.catalogueItems(env, k)))).flat());
       if (cat.length) { const have = new Set((spec.static || []).map(x => x.id)); spec = { ...spec, static: [...(spec.static || []), ...cat.filter(x => !have.has(x.id))] }; }
     }
     // festival and award rows: this year's winners and nominees (added by the awards timer) before the starting list
@@ -756,7 +757,7 @@ async function catalog(env, user, type, id, extra) {
   const own = kind === "mgf" && arg !== "mine" ? mgByName(extra.microgenre, type, arg) : kind === "mg" ? MG_BY_ID[arg] : null;
   if (!spec || (!spec.path && spec.static && !spec.static.length && !(own && own.stored))) return [];
   if (own && !own.future && (spec.path || spec.static)) {
-    const have = new Set((spec.static || []).map(x => x.id)), more = [...(own.more || []), ...await S.sortedItems(env, own.id)].filter(x => !have.has(x.id) && have.add(x.id));
+    const have = new Set((spec.static || []).map(x => x.id)), more = homeFirst(own.id, [...(own.more || []), ...await S.sortedItems(env, own.id)]).filter(x => !have.has(x.id) && have.add(x.id));
     if (more.length) spec = spec.path ? { ...spec, more } : { ...spec, static: [...spec.static, ...more] };
   }
   // with a dropdown filter picked, hand-picked titles can't be filtered by genre or country: use TMDB's results,
@@ -812,6 +813,12 @@ function succLinks(note) {
     if (by) for (const m of by[1].matchAll(/(.+?) \(\d{4}\)(?:, |$)/g)) link("Spiritual successor", m[1]);
   }
   return out;
+}
+/** A channel's own country's series, then those whose country isn't on file, then what it bought in from abroad. */
+function homeFirst(id, list) {
+  const home = CH_HOME[id]; if (!home) return list;
+  const at = home.split("|"), rank = x => { const c = (x.meta || ITEM_META[x.id] || [])[0]; return !c ? 1 : c.split("|").some(v => at.includes(v)) ? 0 : 2; };
+  return [0, 1, 2].flatMap(r => list.filter(x => rank(x) === r));
 }
 const itemMeta = (type, x) => ({ id: x.id, type, name: x.name, posterShape: "poster",
   poster: x.poster || `https://images.metahub.space/poster/small/${x.id}/img`, releaseInfo: x.year || undefined });
